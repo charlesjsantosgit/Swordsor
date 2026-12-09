@@ -1,0 +1,4 @@
+build.nosync/
+*.zip
+*.dmg
+.DS_Store

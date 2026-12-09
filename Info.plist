@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Swordsor</string>
+  <key>CFBundleDisplayName</key><string>Swordsor</string>
+  <key>CFBundleIdentifier</key><string>dev.charles.swordsor</string>
+  <key>CFBundleExecutable</key><string>Swordsor</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSMinimumSystemVersionByArchitecture</key><dict><key>arm64</key><string>11.0</string><key>x86_64</key><string>13.0</string></dict>
+  <key>LSUIElement</key><true/>
+  <key>CFBundleURLTypes</key>
+  <array><dict>
+    <key>CFBundleURLName</key><string>dev.charles.swordsor.join</string>
+    <key>CFBundleURLSchemes</key><array><string>swordsor</string></array>
+  </dict></array>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocalNetworkUsageDescription</key><string>Swordsor looks for your friend's Mac on this network so your cursors can sword fight across both screens.</string>
+  <key>NSBonjourServices</key><array><string>_swordsor._udp</string></array>
+</dict>
+</plist>
