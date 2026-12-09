@@ -7,7 +7,7 @@ your screen, and it flies onto **their** Mac for a sword fight.
   intruder leaves or dies. The visitor never gets real clicks on your Mac. They can only fight.
 - Whip the mouse to swing (speed = damage) · **Click** to lunge · **hold right-click** to block (tap it just before a hit to **parry**) · **T/Space** to taunt out loud · **Esc** to flee (or to leave practice).
 - Six weapons, rotated each respawn: Longsword, Baguette, Trout, Pool Noodle, Plasma Blade, Spatula.
-- Die and your cursor becomes a spinning beachball while the kill pops up as a chat message on the right. First to 5 is Champion of the Desktop.
+- Die and your cursor becomes a spinning beachball (to an "ack!", a screaming chicken or a hee-hee) while the kill pops up as a chat message on the right. First to 5 is Champion of the Desktop.
 - **Combos:** land hits in a row (no more than 2.5 s apart, none blocked, without getting hit). Hits 1–6 climb the combo jingle; the 7th is a **FULL COMBO** that does double damage.
 - Every weapon sounds like itself: steel swishes and rings for the longsword, a humming light saber for the plasma blade, a rubber-duck squeak for the pool noodle, and a wet meaty slap for the trout.
 - No friend around? ⚔️ menu → **Practice vs Sir Pointsalot**.

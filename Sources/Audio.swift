@@ -160,7 +160,7 @@ final class Audio: SoundSink {
     fileprivate func render(_ s: Sfx, variant v: Int) -> AVAudioPCMBuffer {
         let dur: Double
         switch s {
-        case .trombone: dur = 2.4
+        case .trombone, .death: dur = 2.4
         case .fanfare: dur = 1.3
         case .clang, .parry: dur = 0.9
         case .alarm: dur = 0.9
@@ -228,7 +228,7 @@ final class Audio: SoundSink {
                 let f = 520 * detune
                 x = (sin(twoPi * f * t) + 0.6 * sin(twoPi * f * 2.4 * t)) * exp(-t * 20) * 0.5
                 x += noise() * exp(-t * 80) * 0.5
-            case .trombone:
+            case .trombone, .death:
                 // the sad trombone: wah wah wah waaaaah
                 let notes: [(Double, Double, Double)] = [(0, 0.42, 311.1), (0.45, 0.42, 293.7), (0.9, 0.42, 277.2), (1.35, 1.05, 261.6)]
                 for (st, len, f) in notes where t >= st && t < st + len {

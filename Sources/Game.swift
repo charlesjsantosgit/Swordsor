@@ -28,6 +28,7 @@ enum Sfx: String, CaseIterable {
     case squeak, squeakSmall
     case meatSlap, fishFlap
     case combo1, combo2, combo3, combo4, combo5, combo6, comboFull
+    case death
 }
 
 protocol SoundSink: AnyObject {
@@ -558,7 +559,7 @@ final class Game {
                 streak = (now - lastKillAt < 12) ? streak + 1 : 1
                 lastKillAt = now
             }
-            sfx(.trombone, owner: e.owner, at: p, vol: local ? 0.9 : 0.5)
+            sfx(.death, owner: e.owner, at: p, vol: local ? 0.9 : 0.5)   // ack / chicken scream / hee-hee (Sounds/death-*.wav)
             if local {
                 fx.confetti(at: p, count: 70)
                 fx.pixels(at: p, dir: CGPoint(x: 0, y: 1), count: 60, base: .white)

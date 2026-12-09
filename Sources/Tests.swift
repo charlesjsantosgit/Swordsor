@@ -216,6 +216,7 @@ enum Harness {
             check(G.stats.kills + G.stats.deaths > 0, "somebody died in 40s of practice")
             check(G.fx.feed.allSatisfy { !$0.line.isEmpty && !$0.killer.isEmpty }, "deaths show up as chat messages (\(G.fx.feed.map { $0.line }))")
             let legacy: Set<Sfx> = [.zap, .boing, .slash, .slap, .clang]
+            check(snd.played.contains(.death) && !snd.played.contains(.trombone), "deaths play the new death sounds, not the trombone")
             check(snd.played.isDisjoint(with: legacy), "weapons use their own sounds now (played: \(snd.played.map { $0.rawValue }.sorted()))")
             check(!snd.played.isDisjoint(with: [.swordHit, .saberHit, .squeak, .meatSlap, .bread, .spatula]), "weapon hit sounds play")
             check(G.clashSound(.plasma, .longsword) == .saberClash && G.clashSound(.noodle, .plasma) == .squeak
@@ -264,6 +265,7 @@ enum Harness {
             let combos: [Sfx] = [.combo1, .combo2, .combo3, .combo4, .combo5, .combo6, .comboFull]
             if Audio.soundsDir != nil {
                 check(combos.allSatisfy { a.fromFile.contains($0) }, "combo clips load from Sounds/")
+                check(a.fromFile.contains(.death) && a.buffers[.death]?.count == 3, "3 death sounds load from Sounds/")
                 check([Sfx.squeak, .saberClash, .saberHit, .saberSwing, .swordClash, .swordSwing].allSatisfy { a.fromFile.contains($0) }, "recorded weapon clips load (\(a.fromFile.count) from files)")
             } else { print("     (no Sounds folder next to this binary — set SWORDSOR_SOUNDS to check the clips)") }
         }
