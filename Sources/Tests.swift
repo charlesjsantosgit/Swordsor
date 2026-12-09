@@ -243,6 +243,30 @@ enum Harness {
             check(l.message(installLine: nil).contains(l.url), "iMessage text carries the link")
         }
 
+        print("— nearby + internet links together")
+        do {
+            let (lanMine, lanTheirs) = PipeLink.pair()
+            let (netMine, netTheirs) = PipeLink.pair()
+            lanMine.connected = false; netMine.connected = false
+            let c = ComboLink(lan: lanMine)
+            var got: [String] = []
+            c.onMessage = { got.append($0.fx?.text ?? "?") }
+            c.send(Msg(fx: FxEvent(kind: .taunt, owner: "me", text: "knock")))
+            check(lanTheirs.inbox.count == 1, "before anything connects, messages go out the nearby link")
+            c.online = netMine
+            lanMine.connected = true                       // peer-to-peer Wi-Fi found them
+            func from(_ p: PipeLink, _ t: String) { p.inbox.append(Msg(fx: FxEvent(kind: .taunt, owner: "them", text: t))); p.deliver() }
+            from(lanMine, "a"); from(netMine, "dup")
+            check(got == ["a"], "only the working link is heard (got \(got))")
+            netMine.connected = true                      // the internet link comes up too: the link you chose wins
+            from(netMine, "b"); from(lanMine, "dup2")
+            check(got == ["a", "b"], "a friend reachable both ways never lands hits twice (got \(got))")
+            netMine.connected = false
+            from(lanMine, "c")
+            check(got.last == "c", "falls back to nearby when the internet link drops")
+            _ = netTheirs
+        }
+
         print(failures == 0 ? "\nALL GOOD ⚔️" : "\n\(failures) FAILURE(S)")
         return failures == 0 ? 0 : 1
     }

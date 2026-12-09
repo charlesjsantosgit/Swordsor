@@ -1,7 +1,9 @@
 import Foundation
 import Network
 
-/// UDP peer link with Bonjour discovery. Both Macs advertise `_swordsor._udp`;
+/// UDP peer link with Bonjour discovery. Both Macs advertise `_swordsor._udp` on the network AND over
+/// peer-to-peer Wi-Fi (AWDL, what AirDrop uses), so two Macs side by side connect directly even when the
+/// Wi-Fi blocks devices from seeing each other (school/office/café "client isolation") or there's no network.
 /// the one with the smaller id dials, the other answers on whatever connection
 /// says hello first. Manual "connect to IP" also works when mDNS is blocked.
 final class NetLink: Link {
@@ -26,6 +28,22 @@ final class NetLink: Link {
     var sent = 0, received = 0
 
     var connected: Bool { active != nil && CFAbsoluteTimeGetCurrent() - lastHeard < 3 }
+
+    /// UDP that may also run over peer-to-peer Wi-Fi.
+    static func params() -> NWParameters {
+        let p = NWParameters.udp
+        p.includePeerToPeer = true
+        p.allowLocalEndpointReuse = true
+        return p
+    }
+    /// "wifi", "awdl (peer-to-peer)", "ethernet"… for the menu and the log.
+    var pathDescription: String {
+        guard let c = active, let path = c.currentPath else { return "-" }
+        if let i = path.availableInterfaces.first(where: { path.usesInterfaceType($0.type) }) {
+            return i.name.hasPrefix("awdl") ? "peer-to-peer Wi-Fi" : (i.type == .wifi ? "Wi-Fi" : i.type == .wiredEthernet ? "Ethernet" : i.name)
+        }
+        return "\(c.endpoint)"
+    }
     var peerEndpoint: String { active.map { "\($0.endpoint)" } ?? "-" }
 
     init(id: String, port: UInt16 = NetLink.defaultPort, bonjour: Bool = true) {
@@ -35,8 +53,7 @@ final class NetLink: Link {
     }
 
     private func startListener(port: UInt16, bonjour: Bool) {
-        let params = NWParameters.udp
-        params.allowLocalEndpointReuse = true
+        let params = NetLink.params()
         var l: NWListener?
         if let p = NWEndpoint.Port(rawValue: port), let made = try? NWListener(using: params, on: p) {
             l = made
@@ -68,7 +85,7 @@ final class NetLink: Link {
     }
 
     private func startBrowser() {
-        let b = NWBrowser(for: .bonjour(type: NetLink.serviceType, domain: nil), using: .udp)
+        let b = NWBrowser(for: .bonjour(type: NetLink.serviceType, domain: nil), using: NetLink.params())
         b.browseResultsChangedHandler = { [weak self] results, _ in
             guard let self else { return }
             for r in results {
@@ -97,7 +114,7 @@ final class NetLink: Link {
             let iShouldDial = myId < pid || Date().timeIntervalSince(firstSeen) > 4
             if iShouldDial && !pending.contains(where: { $0.endpoint == ep }) {
                 log?("dialing \(pid)")
-                let c = NWConnection(to: ep, using: .udp)
+                let c = NWConnection(to: ep, using: NetLink.params())
                 adopt(c, outgoing: true)
             }
         }
@@ -106,7 +123,7 @@ final class NetLink: Link {
     func connect(host: String, port: UInt16 = NetLink.defaultPort) {
         guard let p = NWEndpoint.Port(rawValue: port) else { return }
         log?("manual connect to \(host):\(port)")
-        let c = NWConnection(host: NWEndpoint.Host(host), port: p, using: .udp)
+        let c = NWConnection(host: NWEndpoint.Host(host), port: p, using: NetLink.params())
         adopt(c, outgoing: true)
     }
 
@@ -140,7 +157,7 @@ final class NetLink: Link {
                 if self.active !== c {
                     if self.active == nil || !self.connectedRecently(excluding: c) {
                         self.active = c
-                        self.log?("peer link up via \(c.endpoint)")
+                        self.log?("peer link up via \(c.endpoint) [\(self.pathDescription)]")
                         self.onStatus?("connected")
                     }
                 }

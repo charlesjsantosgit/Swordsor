@@ -113,6 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var platform: RealPlatform!
     var game: Game!
     var net: NetLink?
+    var combo: ComboLink?
     var online: OnlineLink?
     var linkSession: LinkSession?
     var pendingLink: JoinLink?
@@ -160,9 +161,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !smoke && !CommandLine.arguments.contains("--livetest") {
             let n = NetLink(id: id)
             n.log = { [weak self] s in self?.log("net: " + s) }
-            n.onMessage = { [weak self] m in self?.game.receive(m) }
             net = n
-            game.net = n
+            let c = ComboLink(lan: n)
+            c.log = { [weak self] m in self?.log(m) }
+            c.onMessage = { [weak self] m in self?.game.receive(m) }
+            combo = c
+            game.net = c
         }
 
         // Installed through someone's invite? Dial them directly in case Bonjour is shy.
@@ -172,6 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
+        log("Swordsor \(Updater.currentVersion) started as \(name) on \(localIPs().joined(separator: ", "))")
         buildWindows()
         setupStatusItem()
         setupMonitors()
@@ -204,11 +209,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         platform.emergencyRelease()
     }
 
+    static let logURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Swordsor/Swordsor.log")
+    private var logFile: FileHandle?
+
     func log(_ s: String) {
         let line = String(format: "[%.2f] ", CACurrentMediaTime()) + s
         logLines.append(line)
         if logLines.count > 300 { logLines.removeFirst() }
         if CommandLine.arguments.contains("--verbose") { print(line); fflush(stdout) }
+        guard !smoke else { return }
+        if logFile == nil {
+            let u = Self.logURL
+            try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if let size = (try? FileManager.default.attributesOfItem(atPath: u.path))?[.size] as? Int, size > 2_000_000 {
+                let old = u.deletingPathExtension().appendingPathExtension("old.log")
+                try? FileManager.default.removeItem(at: old); try? FileManager.default.moveItem(at: u, to: old)
+            }
+            if !FileManager.default.fileExists(atPath: u.path) { FileManager.default.createFile(atPath: u.path, contents: nil) }
+            logFile = try? FileHandle(forWritingTo: u)
+            logFile?.seekToEndOfFile()
+        }
+        let stamp = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: [.withInternetDateTime])
+        logFile?.write(Data("\(stamp) \(s)\n".utf8))
+    }
+
+    func diagnostics() -> String {
+        var r = ["Swordsor \(Updater.currentVersion) on macOS \(ProcessInfo.processInfo.operatingSystemVersionString), \(game.name)"]
+        r.append("IPs: \(localIPs().joined(separator: ", "))")
+        r.append("nearby link: connected=\(net?.connected ?? false) path=\(net?.pathDescription ?? "-") sent=\(net?.sent ?? 0) recv=\(net?.received ?? 0)")
+        if let o = online {
+            r.append("internet link: public=\(o.publicIP ?? "?"):\(o.publicPort) connected=\(o.connected) punching=\(o.punching) via=\(o.via) peer=\(o.peerDescription) sharesRouter=\(o.peerSharesRouter) sent=\(o.sent) recv=\(o.received) \(o.natWarning ?? "")")
+        } else { r.append("internet link: off") }
+        r.append("game: mode=\(game.mode.rawValue) peer=\(game.peer?.name ?? "-") using=\(combo?.active?.rawValue ?? "none") score=\(game.myKills)-\(game.enemyKills)")
+        r.append("--- last log lines")
+        r.append(contentsOf: logLines.suffix(120))
+        return r.joined(separator: "\n")
+    }
+
+    @objc func copyDiagnostics() {
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(diagnostics(), forType: .string)
+        screenBanner("DIAGNOSTICS COPIED", "Paste them to whoever is fixing this")
     }
 
     // MARK: windows
@@ -333,10 +373,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let g = game!
         let status: String
         if g.bot != nil { status = "🤺 Practicing vs Sir Pointsalot" }
+        else if combo?.active == .lan, let p = g.peer { status = "🟢 Connected: \(p.name) over \(net?.pathDescription ?? "Wi-Fi") (on your \(g.friendOnMyRight ? "RIGHT" : "LEFT"))" }
         else if let o = online, linkSession?.isHost == true, !o.connected, !o.punching { status = "🔗 Waiting for your friend to tap your link…" }
         else if let o = online { status = o.connected ? "🌍 Online vs \(g.peerName) (\(o.via)), on your \(g.friendOnMyRight ? "RIGHT" : "LEFT")" : "🌍 Knocking on your friend's router…" }
         else if let p = g.peer, net?.connected == true { status = "🟢 Connected: \(p.name) (on your \(g.friendOnMyRight ? "RIGHT" : "LEFT"))" }
-        else { status = "🔎 Looking for a worthy opponent on your Wi-Fi…" }
+        else { status = "🔎 Looking for a worthy opponent nearby…" }
         let s = NSMenuItem(title: status, action: nil, keyEquivalent: ""); s.isEnabled = false
         menu.addItem(s)
         if g.peer != nil || g.bot != nil {
@@ -368,6 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let inv = NSMenuItem(title: "📦 Invite a Friend (installs it on their Mac)…", action: #selector(inviteFriend), keyEquivalent: ""); inv.target = self; menu.addItem(inv)
         let help = NSMenuItem(title: "How to play…", action: #selector(showHelp), keyEquivalent: ""); help.target = self; menu.addItem(help)
         let upd = NSMenuItem(title: "Check for Updates… (you have \(Updater.currentVersion))", action: #selector(checkForUpdates), keyEquivalent: ""); upd.target = self; menu.addItem(upd)
+        let dg = NSMenuItem(title: "Copy Diagnostics", action: #selector(copyDiagnostics), keyEquivalent: ""); dg.target = self; menu.addItem(dg)
         let q = NSMenuItem(title: "Quit Swordsor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"); menu.addItem(q)
     }
 
@@ -546,9 +588,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Points the game at an internet link (the Wi-Fi link stays up but goes quiet) and watches it.
     func activateOnline(_ o: OnlineLink, waiting: String?) {
         if game.bot != nil { togglePractice() }
-        net?.onMessage = nil
-        game.net = o
-        o.onMessage = { [weak self] m in self?.game.receive(m) }
+        combo?.online = o
         o.onConnected = { [weak self] via in
             self?.screenBanner("CONNECTED \(via == "internet" ? "ACROSS THE INTERNET" : "(SAME NETWORK)")", "Distance is no excuse. Shove your cursor off the \(self?.game.friendOnMyRight == true ? "right" : "left") edge.")
             self?.game.sound?.play(.fanfare, volume: 0.6, pan: 0)
@@ -560,7 +600,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if o.gaveUp {
                 t.invalidate()
                 let fromLink = self.linkSession != nil
+                self.log("internet link gave up (peer shares our router: \(o.peerSharesRouter))")
                 self.leaveOnline()
+                if self.net?.connected == true {   // the nearby link got there instead
+                    self.screenBanner("CONNECTED NEARBY", "Over \(self.net?.pathDescription ?? "Wi-Fi") instead of the internet")
+                    return
+                }
+                if o.peerSharesRouter {
+                    self.simpleAlert("This Wi-Fi won't let your Macs talk",
+                        "You're both on the same network, and it blocks devices from reaching each other (normal at school, work and cafés).\n\nSwordsor 1.2 and newer connect side-by-side Macs directly over peer-to-peer Wi-Fi instead (like AirDrop):\n• Both Macs: Wi-Fi ON (you don't have to join anything)\n• Both Macs: Swordsor 1.2 or newer (⚔️ → Check for Updates)\n• Sit close together. They find each other within a few seconds; no link needed.")
+                    return
+                }
                 self.simpleAlert("Couldn't reach your friend's Mac",
                     "Nothing came back after 2½ minutes.\n\n" + (fromLink ? "• Links only work while Swordsor stays open on their Mac. Ask for a fresh one.\n" : "• Did they paste YOUR code and press Connect?\n") +
                     "• Is Swordsor allowed through the firewall on both Macs (System Settings → Network → Firewall)?\n• Some networks (school, office, some phone carriers) block this. A phone hotspot on one side usually fixes it.")
@@ -663,10 +713,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         onlineWatch?.invalidate(); onlineWatch = nil
         linkSession?.close(); linkSession = nil
         online?.close(); online = nil
-        if let n = net {
-            n.onMessage = { [weak self] m in self?.game.receive(m) }
-            game.net = n
-        } else { game.net = nil }
+        combo?.online = nil
     }
 
     @objc func showHelp() {

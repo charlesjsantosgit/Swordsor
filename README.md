@@ -12,7 +12,7 @@ your screen, and it flies onto **their** Mac for a sword fight.
 
 ## Play
 1. Both Macs run `Swordsor.app` on the same network (Wi-Fi or Ethernet). Click **Allow** when macOS asks about the local network.
-2. They find each other automatically over Bonjour. If they don't, use ⚔️ → *Connect to IP address…* with the IP shown in the other Mac's ⚔️ menu.
+2. They find each other automatically over Bonjour, on the network or directly over peer-to-peer Wi-Fi (like AirDrop), so side-by-side Macs connect even on school/office Wi-Fi that blocks devices from seeing each other. Just keep Wi-Fi on. If they don't, use ⚔️ → *Connect to IP address…* with the IP shown in the other Mac's ⚔️ menu.
 3. ⚔️ → *My friend sits on my… Left/Right* (the other Mac flips itself to match).
 4. Push your cursor off that edge.
 
@@ -63,6 +63,9 @@ they install. If your firewall asks whether Swordsor may accept incoming connect
 *System Settings → Privacy & Security → Open Anyway* step (macOS 15+) or right-click → Open (14 and older).
 
 Runs on Apple-silicon Macs with macOS 11+ and Intel Macs with macOS 13+.
+
+## Something not working?
+⚔️ → **Copy Diagnostics** copies the connection state and recent log; the full log is in `~/Library/Logs/Swordsor/Swordsor.log`.
 
 ## Build / test
 ```

@@ -28,6 +28,7 @@ final class OnlineLink: Link {
     private(set) var lastHeard: Double = -100
     var sent = 0, received = 0
     var useLANCandidate = true
+    private(set) var peerSharesRouter = false
 
     private var fd: Int32 = -1
     private var mapped: [String: (String, UInt16)] = [:]   // stun server ip -> what it saw
@@ -102,6 +103,7 @@ final class OnlineLink: Link {
         guard let info = Self.decode(code) else { return .badCode }
         if Self.normalize(code) == Self.normalize(myCode ?? "") { return .ownCode }
         peerCode = Self.normalize(code)
+        peerSharesRouter = info.ip == publicIP
         candidates = []
         if let a = Self.makeAddr(ip: info.ip, port: info.port) { candidates.append(a) }
         // Same public IP = same router: the LAN address is the reliable path (many routers can't "hairpin").
