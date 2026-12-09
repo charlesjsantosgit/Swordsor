@@ -305,7 +305,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 g.mouseDelta(dx: e.deltaX, dy: e.deltaY)
                 return nil
             case .keyDown:
-                if e.keyCode == 53 { g.flee(); return nil }                          // Esc
+                if e.keyCode == 53 {                                                 // Esc
+                    if g.bot != nil { self.togglePractice() } else { g.flee() }      // in practice: leave practice
+                    return nil
+                }
                 if e.charactersIgnoringModifiers?.lowercased() == "t" || e.keyCode == 49 { g.taunt(); return nil }
                 if e.modifierFlags.contains(.command) && e.charactersIgnoringModifiers == "q" { NSApp.terminate(nil) }
                 return nil
@@ -417,13 +420,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func sideRight() { game.setFriendSide(right: true); defaults.set(true, forKey: "friendOnRight") }
 
     @objc func togglePractice() {
-        if game.bot != nil {
-            game.bot = nil
-            game.remote.state = nil
-            game.peer = nil
-            game.myKills = 0; game.enemyKills = 0
-            return
-        }
+        if game.bot != nil { game.stopPractice(); return }
         if game.mode == .away { game.comeHome(reason: "practice") }
         let b = BotLink(ownerId: game.id, fromRight: game.friendOnMyRight, screens: { [weak self] in self?.platform.screens ?? [] })
         b.onMessage = { [weak self] m in self?.game.receive(m, fromBot: true) }
@@ -732,7 +729,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         • Click: lunge/stab
         • Hold right-click: block (tap it right before a hit to PARRY)
         • T or Space: taunt (out loud)
-        • Esc: flee like a coward
+        • Esc: flee like a coward (in practice: stop practicing)
 
         Die and your cursor crashes. First to 5 is Champion of the Desktop.
         Friend far away? “Play Online” and swap codes.

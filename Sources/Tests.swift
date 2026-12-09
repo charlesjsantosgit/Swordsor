@@ -198,6 +198,8 @@ enum Harness {
             let bot = BotLink(ownerId: "me", fromRight: true, screens: { p.screens })
             bot.onMessage = { G.receive($0, fromBot: true) }
             G.bot = bot
+            let snd = SoundLog()
+            G.sound = snd
             var t: CGFloat = 0
             for _ in 0..<(120 * 40) {
                 p.now += 1.0 / 120; t += 1.0 / 120
@@ -212,6 +214,26 @@ enum Harness {
             check(G.stats.hitsTaken > 0, "Sir Pointsalot fights back (\(G.stats.hitsTaken) hits taken)")
             check(G.stats.hitsDealt > 0, "you can hit the bot (\(G.stats.hitsDealt))")
             check(G.stats.kills + G.stats.deaths > 0, "somebody died in 40s of practice")
+            check(G.fx.feed.allSatisfy { !$0.line.isEmpty && !$0.killer.isEmpty }, "deaths show up as chat messages (\(G.fx.feed.map { $0.line }))")
+            let legacy: Set<Sfx> = [.zap, .boing, .slash, .slap, .clang]
+            check(snd.played.isDisjoint(with: legacy), "weapons use their own sounds now (played: \(snd.played.map { $0.rawValue }.sorted()))")
+            check(!snd.played.isDisjoint(with: [.swordHit, .saberHit, .squeak, .meatSlap, .bread, .spatula]), "weapon hit sounds play")
+            check(G.clashSound(.plasma, .longsword) == .saberClash && G.clashSound(.noodle, .plasma) == .squeak
+                  && G.clashSound(.trout, .longsword) == .meatSlap && G.clashSound(.longsword, .spatula) == .swordClash, "clash sound picks the silliest weapon")
+            // Esc in practice: run until the bot has us captured, then quit practice
+            if G.mode == .free {
+                for _ in 0..<(120 * 10) where G.mode == .free { p.now += 1.0 / 120; G.tick() }
+            }
+            for _ in 0..<(120 * 6) where G.me.dead || G.mode == .free { p.now += 1.0 / 120; G.tick() }
+            G.me.weapon = .plasma; snd.hums = [:]
+            for _ in 0..<30 { p.now += 1.0 / 120; G.tick() }
+            check((snd.hums[0] ?? 0) > 0.1, "light saber hums while it's out (level \(snd.hums[0] ?? 0), mode \(G.mode), dead \(G.me.dead))")
+            let wasCaptured = p.captured
+            G.stopPractice()
+            let banner = G.fx.banners.contains { $0.text == "PRACTICE OVER" }
+            for _ in 0..<(120 * 3) { p.now += 1.0 / 120; G.tick() }
+            check(wasCaptured && G.bot == nil && G.mode == .free && !p.captured, "Esc during practice ends it and hands the mouse back (was captured: \(wasCaptured))")
+            check(banner, "PRACTICE OVER banner shows")
         }
 
         print("— online codes")
@@ -325,18 +347,18 @@ enum Harness {
                 gotClash = true; render("2-clash")
             }
             lastClashes = G.stats.clashes
-            if !gotHit && G.fx.texts.count >= 2 && G.fx.particles.count > 30 && (G.tauntText != nil || bot.tauntText != nil) && G.fx.dialogs.isEmpty {
+            if !gotHit && G.fx.texts.count >= 2 && G.fx.particles.count > 30 && (G.tauntText != nil || bot.tauntText != nil) && G.fx.feed.isEmpty {
                 gotHit = true; render("3-hit-and-taunt")
             }
-            if !gotDeath, let d = G.fx.dialogs.first, p.now - d.start > 0.45 {
-                gotDeath = true; render("4-crash-dialog")
+            if !gotDeath, let d = G.fx.feed.first, p.now - d.time > 0.45 {
+                gotDeath = true; render("4-death-chat")
             }
             if gotHit && gotDeath && gotClash && gotInvade { break }
         }
         print("stats: \(G.stats) kills \(G.myKills)-\(G.enemyKills)")
 
         // weapon lineup
-        G.bot = nil; G.remote.state = nil; G.fx.dialogs.removeAll(); G.fx.banners.removeAll(); G.fx.particles.removeAll(); G.fx.texts.removeAll()
+        G.bot = nil; G.remote.state = nil; G.fx.banners.removeAll(); G.fx.particles.removeAll(); G.fx.texts.removeAll()
         G.fx.feed.removeAll(); G.mode = .free
         G.showIdleSword = false
         let lineup = CGRect(x: 0, y: 0, width: 1512, height: 420)
@@ -553,4 +575,12 @@ extension Harness {
         }
         RunLoop.main.run()
     }
+}
+
+final class SoundLog: SoundSink {
+    var played: Set<Sfx> = []
+    var hums: [Int: Float] = [:]
+    func play(_ s: Sfx, volume: Float, pan: Float) { played.insert(s) }
+    func say(_ text: String, voice: String, rate: Float) {}
+    func hum(_ slot: Int, level: Float, pitch: Float) { hums[slot] = max(hums[slot] ?? 0, level) }
 }

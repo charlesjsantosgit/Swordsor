@@ -21,6 +21,7 @@ for mode in ["--update-check", "--update-dryrun", "--update-now"] where args.con
     let feed = args.firstIndex(of: "--feed").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? Updater.defaultFeed
     Updater.runCommandLine(mode: mode, feed: feed)
 }
+if let i = args.firstIndex(of: "--export-sounds"), i + 1 < args.count { Audio.exportWavs(to: args[i + 1]); exit(0) }
 if args.contains("--version") { print(Updater.currentVersion); exit(0) }
 if args.contains("--stun") { Harness.stun() }
 if let i = args.firstIndex(of: "--jointest"), i + 2 < args.count {

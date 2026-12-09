@@ -54,7 +54,6 @@ final class Renderer {
         drawEffects(ctx, g.fx, screen: screen)
         ctx.restoreGState()
 
-        for d in g.fx.dialogs where screen.contains(d.center) { drawCrashDialog(ctx, d, now: now) }
         if duelHere { drawScoreboard(ctx, screen, g: g, now: now); drawHints(ctx, screen, g: g) }
         drawFeed(ctx, screen, g: g, now: now)
         for b in g.fx.banners where screen.contains(b.at) { drawBanner(ctx, b, screen: screen) }
@@ -606,56 +605,6 @@ final class Renderer {
         }
     }
 
-    func drawCrashDialog(_ ctx: CGContext, _ d: CrashDialog, now: Double) {
-        let age = now - d.start
-        let inT = CGFloat(clamp(age / 0.25, 0, 1))
-        let outT = CGFloat(clamp((3.3 - age) / 0.25, 0, 1))
-        let s = (0.7 + 0.3 * (1 - pow(1 - inT, 3))) * (0.9 + 0.1 * outT)
-        let w: CGFloat = 460, h: CGFloat = 196
-        ctx.saveGState()
-        ctx.setAlpha(min(inT, outT))
-        ctx.translateBy(x: d.center.x, y: d.center.y); ctx.scaleBy(x: s, y: s)
-        let r = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 40, color: CGColor(gray: 0, alpha: 0.55))
-        ctx.setFillColor(CGColor(gray: 0.95, alpha: 0.98))
-        ctx.addPath(CGPath(roundedRect: r, cornerWidth: 16, cornerHeight: 16, transform: nil)); ctx.fillPath()
-        ctx.restoreGState()
-        ctx.setStrokeColor(CGColor(gray: 0, alpha: 0.15)); ctx.setLineWidth(1)
-        ctx.addPath(CGPath(roundedRect: r, cornerWidth: 16, cornerHeight: 16, transform: nil)); ctx.strokePath()
-        // icon: a broken cursor
-        let ic = CGPoint(x: r.minX + 52, y: r.maxY - 58)
-        ctx.saveGState()
-        ctx.translateBy(x: ic.x, y: ic.y); ctx.rotate(by: -0.25)
-        drawArrowCursor(ctx, at: CGPoint(x: -8, y: 18), fill: .white, glow: RGB(r: 0, g: 0, b: 0), hurt: 0)
-        ctx.setStrokeColor(CGColor(red: 0.9, green: 0.1, blue: 0.1, alpha: 1)); ctx.setLineWidth(3)
-        ctx.move(to: CGPoint(x: -10, y: 8)); ctx.addLine(to: CGPoint(x: 0, y: 2)); ctx.addLine(to: CGPoint(x: -4, y: -4)); ctx.addLine(to: CGPoint(x: 8, y: -12))
-        ctx.strokePath()
-        ctx.restoreGState()
-        let title = NSAttributedString(string: d.title, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .bold), .foregroundColor: NSColor(white: 0.08, alpha: 1)])
-        title.draw(with: CGRect(x: r.minX + 96, y: r.maxY - 62, width: w - 120, height: 40), options: [.usesLineFragmentOrigin])
-        let bodyText = d.body + (d.mine ? "\n\nYour cursor will reopen automatically. Probably." : "\n\nClick “Report…” to send a strongly worded letter.")
-        let body = NSAttributedString(string: bodyText, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor(white: 0.2, alpha: 1)])
-        body.draw(with: CGRect(x: r.minX + 96, y: r.minY + 60, width: w - 120, height: 80), options: [.usesLineFragmentOrigin])
-        // buttons
-        let pressed = age > 2.6
-        let labels = ["Ignore", "Report…", "Reopen"]
-        var bx = r.maxX - 20
-        for (i, l) in labels.enumerated().reversed() {
-            let str = NSAttributedString(string: l, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium),
-                                                                 .foregroundColor: i == 2 ? NSColor.white : NSColor(white: 0.1, alpha: 1)])
-            let bw = str.size().width + 30
-            let br = CGRect(x: bx - bw, y: r.minY + 16, width: bw, height: 28)
-            ctx.setFillColor(i == 2 ? CGColor(red: 0.1, green: pressed ? 0.35 : 0.48, blue: pressed ? 0.8 : 1, alpha: 1) : CGColor(gray: 1, alpha: 1))
-            ctx.addPath(CGPath(roundedRect: br, cornerWidth: 7, cornerHeight: 7, transform: nil)); ctx.fillPath()
-            ctx.setStrokeColor(CGColor(gray: 0, alpha: 0.12))
-            ctx.addPath(CGPath(roundedRect: br, cornerWidth: 7, cornerHeight: 7, transform: nil)); ctx.strokePath()
-            str.draw(at: CGPoint(x: br.minX + 15, y: br.minY + 5))
-            bx = br.minX - 10
-        }
-        ctx.restoreGState()
-    }
-
     func drawScoreboard(_ ctx: CGContext, _ s: CGRect, g: Game, now: Double) {
         let mine = RGB.palette(g.color), theirs = RGB.palette(g.enemyColor)
         let left = g.friendOnMyRight ? (g.name, g.myKills, mine) : (g.remote.state?.name ?? g.peerName, g.enemyKills, theirs)
@@ -680,23 +629,65 @@ final class Renderer {
 
     func drawHints(_ ctx: CGContext, _ s: CGRect, g: Game) {
         guard g.mode != .free else { return }
-        drawPill(ctx, text: "Swing the mouse to slash  •  Click: lunge  •  Hold right-click: block/parry  •  T: taunt  •  Esc: flee",
+        drawPill(ctx, text: "Swing the mouse to slash  •  Click: lunge  •  Hold right-click: block/parry  •  T: taunt  •  Esc: \(g.bot != nil ? "quit practice" : "flee")",
                  center: CGPoint(x: s.midX, y: s.minY + 34), font: Fonts.rounded(13, .semibold), fg: NSColor(white: 1, alpha: 0.92), bg: CGColor(gray: 0, alpha: 0.55))
     }
 
+    /// Death messages as a little chat column on the right edge: newest at the bottom, slides in, fades out.
     func drawFeed(_ ctx: CGContext, _ s: CGRect, g: Game, now: Double) {
         guard !g.fx.feed.isEmpty, s.contains(CGPoint(x: g.myUnion.maxX - 1, y: s.midY)) || g.myScreens.count == 1 else { return }
-        var y = s.maxY - 70
-        for e in g.fx.feed.reversed() {
-            let a = CGFloat(clamp((6 - (now - e.time)) / 0.5, 0, 1))
-            ctx.saveGState(); ctx.setAlpha(a)
-            let str = NSAttributedString(string: e.text, attributes: [.font: Fonts.rounded(13, .bold), .foregroundColor: NSColor.white])
-            let w = str.size().width
-            drawPill(ctx, text: e.text, center: CGPoint(x: s.maxX - 30 - w / 2, y: y), font: Fonts.rounded(13, .bold), fg: .white, bg: CGColor(red: 0.5, green: 0, blue: 0, alpha: 0.7))
+        let right = s.maxX - 22
+        let maxText: CGFloat = 300
+        var layouts: [(e: KillFeedEntry, head: NSAttributedString, body: NSAttributedString, w: CGFloat, h: CGFloat)] = []
+        for e in g.fx.feed {
+            let head = NSMutableAttributedString(string: e.killer, attributes: [.font: Fonts.rounded(13, .heavy), .foregroundColor: NSColor(cgColor: RGB.palette(e.killerColor).cg()) ?? .white])
+            head.append(NSAttributedString(string: "  with " + e.weapon, attributes: [.font: Fonts.rounded(11, .semibold), .foregroundColor: NSColor(white: 1, alpha: 0.55)]))
+            let body = NSAttributedString(string: e.line, attributes: [.font: Fonts.rounded(14, .semibold), .foregroundColor: NSColor.white])
+            let hb = head.boundingRect(with: CGSize(width: maxText, height: 40), options: [.usesLineFragmentOrigin])
+            let bb = body.boundingRect(with: CGSize(width: maxText, height: 80), options: [.usesLineFragmentOrigin])
+            let w = ceil(max(hb.width, bb.width)) + 28
+            let h = ceil(hb.height) + ceil(bb.height) + 18
+            layouts.append((e, head, body, w, h))
+        }
+        let gap: CGFloat = 10, avatar: CGFloat = 30
+        let total = layouts.reduce(0) { $0 + $1.h + gap }
+        var top = s.midY + total / 2 + 60          // column sits a bit above the middle of the right edge
+        for l in layouts {
+            let age = now - l.e.time
+            let fadeIn = clamp(age / 0.22, 0, 1), fadeOut = clamp((9 - age) / 0.6, 0, 1)
+            let ease = 1 - pow(1 - fadeIn, 3)
+            let slide = CGFloat(1 - ease) * 60
+            ctx.saveGState(); ctx.setAlpha(CGFloat(min(fadeIn, fadeOut)))
+            let bx = right - avatar - 8 - l.w + slide
+            let r = CGRect(x: bx, y: top - l.h, width: l.w, height: l.h)
+            // bubble with a little tail toward the avatar
+            ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 8, color: CGColor(gray: 0, alpha: 0.45))
+            ctx.setFillColor(CGColor(red: 0.12, green: 0.12, blue: 0.15, alpha: 0.92))
+            let path = CGMutablePath()
+            path.addRoundedRect(in: r, cornerWidth: 16, cornerHeight: 16)
+            path.move(to: CGPoint(x: r.maxX - 6, y: r.minY + 8)); path.addLine(to: CGPoint(x: r.maxX + 7, y: r.minY + 2)); path.addLine(to: CGPoint(x: r.maxX - 2, y: r.minY + 20))
+            ctx.addPath(path); ctx.fillPath()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+            if l.e.iDied {   // you died: red outline so it stands out
+                ctx.setStrokeColor(CGColor(red: 1, green: 0.3, blue: 0.3, alpha: 0.95)); ctx.setLineWidth(2)
+                ctx.addPath(CGPath(roundedRect: r.insetBy(dx: 1, dy: 1), cornerWidth: 15, cornerHeight: 15, transform: nil)); ctx.strokePath()
+            }
+            // avatar: killer's color + initial
+            let ac = CGRect(x: right - avatar + slide, y: r.minY, width: avatar, height: avatar)
+            ctx.setFillColor(RGB.palette(l.e.killerColor).cg()); ctx.fillEllipse(in: ac)
+            ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.9)); ctx.setLineWidth(2); ctx.strokeEllipse(in: ac.insetBy(dx: 1, dy: 1))
+            let ini = NSAttributedString(string: String(l.e.killer.prefix(1)).uppercased(), attributes: [.font: Fonts.rounded(15, .heavy), .foregroundColor: NSColor.white])
+            let isz = ini.size(); ini.draw(at: CGPoint(x: ac.midX - isz.width / 2, y: ac.midY - isz.height / 2))
+            // text
+            let hh = ceil(l.head.boundingRect(with: CGSize(width: maxText, height: 40), options: [.usesLineFragmentOrigin]).height)
+            l.head.draw(with: CGRect(x: r.minX + 14, y: r.maxY - 9 - hh, width: maxText, height: hh), options: [.usesLineFragmentOrigin])
+            let bh = l.h - hh - 18
+            l.body.draw(with: CGRect(x: r.minX + 14, y: r.minY + 8, width: maxText, height: bh + 2), options: [.usesLineFragmentOrigin])
             ctx.restoreGState()
-            y -= 34
+            top -= l.h + gap
         }
     }
+
 }
 
 private extension CGContext {

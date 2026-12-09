@@ -58,16 +58,13 @@ struct Ring {
     var width: CGFloat
 }
 
-struct CrashDialog {
-    var center: CGPoint
-    var start: Double
-    var title: String
-    var body: String
-    var mine: Bool
-}
-
+/// A death, shown as a chat message on the right edge.
 struct KillFeedEntry {
-    var text: String
+    var killer: String
+    var killerColor: Int
+    var weapon: String      // "a pool noodle"
+    var line: String        // "Bob was noodled into oblivion."
+    var iDied: Bool
     var time: Double
 }
 
@@ -76,13 +73,12 @@ final class Effects {
     var texts: [FloatText] = []
     var banners: [Banner] = []
     var rings: [Ring] = []
-    var dialogs: [CrashDialog] = []
     var feed: [KillFeedEntry] = []
     var shake: CGFloat = 0
     var flash: CGFloat = 0
     var flashAt = CGPoint.zero
 
-    var isBusy: Bool { !particles.isEmpty || !texts.isEmpty || !banners.isEmpty || !rings.isEmpty || !dialogs.isEmpty || shake > 0.2 || flash > 0.01 }
+    var isBusy: Bool { !particles.isEmpty || !texts.isEmpty || !banners.isEmpty || !rings.isEmpty || !feed.isEmpty || shake > 0.2 || flash > 0.01 }
 
     func update(dt: CGFloat, now: Double) {
         for i in particles.indices.reversed() {
@@ -109,8 +105,7 @@ final class Effects {
             rings[i].life -= dt
             if rings[i].life <= 0 { rings.remove(at: i) }
         }
-        dialogs.removeAll { now - $0.start > 3.3 }
-        feed.removeAll { now - $0.time > 6 }
+        feed.removeAll { now - $0.time > 9 }
         shake *= exp(-9 * dt)
         flash *= exp(-14 * dt)
         if particles.count > 900 { particles.removeFirst(particles.count - 900) }
@@ -181,8 +176,8 @@ final class Effects {
         banners.append(Banner(text: t, sub: sub, life: life, maxLife: life, color: color, at: at))
     }
 
-    func addFeed(_ s: String, now: Double) {
-        feed.append(KillFeedEntry(text: s, time: now))
+    func addFeed(_ e: KillFeedEntry) {
+        feed.append(e)
         if feed.count > 5 { feed.removeFirst() }
     }
 }

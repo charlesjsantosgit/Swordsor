@@ -23,12 +23,19 @@ protocol Link: AnyObject {
 
 enum Sfx: String, CaseIterable {
     case whoosh, clang, slash, bread, slap, boing, zap, spatula, trombone, respawn, alarm, portal, parry, fanfare, block, lunge, honk
+    case swordSwing, swordHit, swordClash, swordDraw
+    case saberSwing, saberHit, saberClash, saberIgnite, saberOff
+    case squeak, squeakSmall
+    case meatSlap, fishFlap
 }
 
 protocol SoundSink: AnyObject {
     func play(_ s: Sfx, volume: Float, pan: Float)
     func say(_ text: String, voice: String, rate: Float)
+    /// Continuous light-saber hum: slot 0 = my blade, 1 = theirs. level 0 = silent.
+    func hum(_ slot: Int, level: Float, pitch: Float)
 }
+extension SoundSink { func hum(_ slot: Int, level: Float, pitch: Float) {} }
 
 enum Mode: String { case free, duelHome, away }
 
@@ -110,6 +117,7 @@ final class Game {
     let me: Fighter
     let myCos = Cosmetics()
     let remote = RemoteView()
+    var readyWeapon: WeaponKind?
     let fx = Effects()
 
     var virtualHand = CGPoint.zero
@@ -286,6 +294,21 @@ final class Game {
         sfx(.alarm, owner: id, at: remote.hand, vol: 0.8)
         speak("En garde!", voice: "Ralph", owner: id)
         logEvent("duel started (invaded by \(peerName))")
+    }
+
+    /// Leave practice: bot gone, mouse handed back, no "coward" penalty.
+    func stopPractice() {
+        guard bot != nil else { return }
+        let at = screenCenter(containing: me.hand, owner: id)
+        bot = nil
+        remote.state = nil
+        peer = nil
+        myKills = 0; enemyKills = 0
+        graceUntil = 0
+        if mode != .free { releaseToFree() }
+        fx.banner("PRACTICE OVER", ["Sir Pointsalot will remember this.", "The dummy lives to poke another day.", "Training complete. Probably."].randomElement()!,
+                  color: .cyan, at: at, life: 1.6)
+        logEvent("practice ended")
     }
 
     func releaseToFree() {
@@ -473,7 +496,7 @@ final class Game {
             if !fromMe { stats.hitsDealt += 1 }
             let wk = WeaponKind(rawValue: e.weapon) ?? .longsword
             if e.blocked {
-                sfx(.clang, owner: e.owner, at: p, vol: vol)
+                sfx(clashSound(wk, fromMe ? me.weapon : remoteWeapon), owner: e.owner, at: p, vol: vol)
             } else {
                 sfx(hitSound(wk), owner: e.owner, at: p, vol: vol)
             }
@@ -524,7 +547,9 @@ final class Game {
             let spec = WeaponSpec.of(wk)
             let victim = fromMe ? name : (e.text.isEmpty ? peerName : e.text)
             let killer = fromMe ? peerName : name
-            fx.addFeed("\(killer) ⚔ \(victim) — \(spec.name.lowercased())", now: now)
+            let deathLine: String = { let l = "\(victim) \(spec.killLines.randomElement()!)"; return ".!?".contains(l.last!) ? l : l + "." }()
+            fx.addFeed(KillFeedEntry(killer: killer, killerColor: fromMe ? enemyColor : color, weapon: spec.name.lowercased(),
+                                     line: deathLine, iDied: fromMe, time: now))
             if !fromMe {
                 myKills += 1
                 stats.kills += 1
@@ -533,11 +558,6 @@ final class Game {
             }
             sfx(.trombone, owner: e.owner, at: p, vol: local ? 0.9 : 0.5)
             if local {
-                let c = screenCenter(containing: p, owner: id)
-                fx.dialogs.append(CrashDialog(center: c + CGPoint(x: 0, y: 40), start: now,
-                                              title: Jokes.deathTitles.randomElement()!,
-                                              body: { let l = "\(victim) \(spec.killLines.randomElement()!)"; return ".!?".contains(l.last!) ? l : l + "." }(),
-                                              mine: fromMe))
                 fx.confetti(at: p, count: 70)
                 fx.pixels(at: p, dir: CGPoint(x: 0, y: 1), count: 60, base: .white)
                 fx.shake = 24
@@ -598,14 +618,37 @@ final class Game {
 
     func hitSound(_ w: WeaponKind) -> Sfx {
         switch w {
-        case .longsword: return .slash
+        case .longsword: return .swordHit
         case .baguette: return .bread
-        case .trout: return .slap
-        case .noodle: return .boing
-        case .plasma: return .zap
+        case .trout: return .meatSlap
+        case .noodle: return .squeak
+        case .plasma: return .saberHit
         case .spatula: return .spatula
         }
     }
+
+    func swingSound(_ w: WeaponKind) -> Sfx {
+        switch w {
+        case .longsword: return .swordSwing
+        case .plasma: return .saberSwing
+        case .noodle: return .squeakSmall
+        case .trout: return .fishFlap
+        default: return .whoosh
+        }
+    }
+
+    /// Blade meets blade (or a block). The silliest weapon involved wins.
+    func clashSound(_ a: WeaponKind, _ b: WeaponKind) -> Sfx {
+        let both = [a, b]
+        if both.contains(.noodle) { return .squeak }
+        if both.contains(.trout) { return .meatSlap }
+        if both.contains(.plasma) { return .saberClash }
+        if both.contains(.baguette) { return .bread }
+        if both.allSatisfy({ $0 == .longsword || $0 == .spatula }) { return .swordClash }
+        return .clang
+    }
+
+    var remoteWeapon: WeaponKind { WeaponKind(rawValue: remote.state?.weapon ?? 0) ?? .longsword }
 
     func tauntVoice(for c: Int) -> String { ["Fred", "Junior", "Zarvox", "Albert", "Trinoids", "Whisper"][c % 6] }
 
@@ -751,9 +794,34 @@ final class Game {
         }
         if myCos.tipSpeed > 1900 && now - myCos.swingWhooshAt > 0.28 && mode != .free && !me.dead {
             myCos.swingWhooshAt = now
-            sfx(.whoosh, owner: myOwner, at: me.tip, vol: min(1, Float(myCos.tipSpeed / 4000)) * (myOwner == id ? 0.7 : 0.25))
+            let sw = swingSound(me.weapon)
+            let base: Float = sw == .squeakSmall ? 0.35 : (sw == .saberSwing ? 0.8 : 0.7)
+            sfx(sw, owner: myOwner, at: me.tip, vol: min(1, Float(myCos.tipSpeed / 4000)) * (myOwner == id ? base : base * 0.35))
         }
+        weaponAudio(now: now)
         fx.update(dt: dt, now: now)
+    }
+
+    /// Saber hum (mine and theirs) and the "weapon out" moments: sword unsheathes, saber ignites.
+    func weaponAudio(now: Double) {
+        let fighting = mode != .free && !me.dead
+        let ready: WeaponKind? = fighting ? me.weapon : nil
+        if ready != readyWeapon {
+            if let w = ready {
+                if w == .longsword { sfx(.swordDraw, owner: myOwner, at: me.hand, vol: 0.55) }
+                if w == .plasma { sfx(.saberIgnite, owner: myOwner, at: me.hand, vol: 0.75) }
+            } else if readyWeapon == .plasma {
+                sfx(.saberOff, owner: myOwner, at: me.hand, vol: 0.5)
+            }
+            readyWeapon = ready
+        }
+        guard let sound else { return }
+        let mineOn = ready == .plasma
+        let sp = Float(myCos.tipSpeed)
+        sound.hum(0, level: mineOn ? 0.16 + min(0.5, sp / 6000) : 0, pitch: 1 + min(0.22, sp / 14000))
+        let theirsOn = remote.fresh(now) && remoteWeapon == .plasma && !(remote.state?.dead ?? true) && enemyOnMyScreen
+        let tsp = Float(remote.cosmetics.tipSpeed)
+        sound.hum(1, level: theirsOn ? 0.08 + min(0.3, tsp / 8000) : 0, pitch: 0.96 + min(0.2, tsp / 14000))
     }
 
     func combatStep(now: Double) {
@@ -776,7 +844,7 @@ final class Game {
                 stats.clashes += 1
                 let mine = myOwner == id
                 let w = me.weapon
-                sfx(w == .noodle || rs.weapon == WeaponKind.noodle.rawValue ? .boing : (w == .plasma ? .zap : .clang),
+                sfx(clashSound(w, WeaponKind(rawValue: rs.weapon) ?? .longsword),
                     owner: myOwner, at: c.point, vol: mine ? min(1, Float(c.rel / 2500) + 0.3) : 0.25)
                 if mine {
                     fx.sparks(at: c.point, count: 18 + Int(min(30, c.rel / 100)), speed: 600 + min(900, c.rel * 0.3),

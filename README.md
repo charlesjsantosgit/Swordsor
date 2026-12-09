@@ -5,9 +5,10 @@ your screen, and it flies onto **their** Mac for a sword fight.
 
 - While an enemy cursor is on your screen, **nobody can click anything**: your mouse is a sword until the
   intruder leaves or dies. The visitor never gets real clicks on your Mac. They can only fight.
-- Whip the mouse to swing (speed = damage) · **Click** to lunge · **hold right-click** to block (tap it just before a hit to **parry**) · **T/Space** to taunt out loud · **Esc** to flee.
+- Whip the mouse to swing (speed = damage) · **Click** to lunge · **hold right-click** to block (tap it just before a hit to **parry**) · **T/Space** to taunt out loud · **Esc** to flee (or to leave practice).
 - Six weapons, rotated each respawn: Longsword, Baguette, Trout, Pool Noodle, Plasma Blade, Spatula.
-- Die and your cursor becomes a spinning beachball under a fake “Pointer quit unexpectedly” dialog. First to 5 is Champion of the Desktop.
+- Die and your cursor becomes a spinning beachball while the kill pops up as a chat message on the right. First to 5 is Champion of the Desktop.
+- Every weapon sounds like itself: steel swishes and rings for the longsword, a humming light-saber for the plasma blade, squeaky-toy noodles, and a wet meaty slap for the trout.
 - No friend around? ⚔️ menu → **Practice vs Sir Pointsalot**.
 
 ## Play
