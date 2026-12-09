@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>Swordsor</AssemblyName>
+    <RootNamespace>Swordsor.Win</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Swordsor.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../VERSION').Trim())</Version>
+    <Product>Swordsor</Product>
+    <Company>Swordsor</Company>
+    <Description>Cursor sword fights between computers</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Swordsor.Core.csproj" />
+    <PackageReference Include="System.Speech" Version="8.0.0" />
+    <EmbeddedResource Include="Swordsor.ico" LogicalName="Swordsor.ico" />
+  </ItemGroup>
+</Project>

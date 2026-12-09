@@ -1,0 +1,13 @@
+<Project>
+  <!-- keep build output out of iCloud (eviction + Finder-info xattrs) -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../build.nosync/win/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)../build.nosync/win/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>CS8632;CS0649;CS0169;CA1416</NoWarn>
+  </PropertyGroup>
+</Project>

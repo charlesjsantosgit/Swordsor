@@ -1,0 +1,86 @@
+# Builds Swordsor for Windows and tests it on a real Windows desktop: core self-test, the PowerShell
+# installer (Windows PowerShell 5.1 and PowerShell 7), and the installed app driven with real mouse/keyboard input.
+name: windows
+on:
+  push:
+    paths: ['windows/**', 'Sounds/**', 'tools/install.ps1', 'VERSION', '.github/workflows/windows.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+
+      - name: Core self-test (game, combat, bot, sounds, codes, links)
+        shell: pwsh
+        run: |
+          dotnet build windows/Cli/Swordsor.Cli.csproj -c Release
+          $cli = Get-ChildItem build.nosync/win/bin/Swordsor.Cli/Release -Recurse -Filter swordsor-cli.exe | Select-Object -First 1
+          & $cli.FullName --selftest
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force out | Out-Null
+          & $cli.FullName --snapshot out/snapshots
+
+      - name: Publish Swordsor-Windows.exe
+        shell: pwsh
+        run: |
+          dotnet publish windows/Win/Swordsor.Win.csproj -c Release -o build.nosync/win/publish
+          Copy-Item build.nosync/win/publish/Swordsor.exe out/Swordsor-Windows.exe
+          (Get-Item out/Swordsor-Windows.exe).Length
+
+      - name: Install with Windows PowerShell 5.1 (irm | iex)
+        shell: powershell
+        run: |
+          Copy-Item tools/install.ps1 out/install.ps1
+          $srv = Start-Process python -ArgumentList '-m','http.server','8765','--directory','out' -PassThru -WindowStyle Hidden
+          Start-Sleep 2
+          $env:SWORDSOR_EXE_URL = 'http://127.0.0.1:8765/Swordsor-Windows.exe'
+          $env:SWORDSOR_NO_FIREWALL = '1'
+          irm http://127.0.0.1:8765/install.ps1 | iex
+          Start-Sleep 5
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Swordsor\Swordsor.exe'
+          if (-not (Test-Path $exe)) { throw 'not installed' }
+          $p = Get-Process Swordsor -ErrorAction SilentlyContinue
+          if (-not $p) { throw 'Swordsor did not launch' }
+          "running: pid $($p.Id), $([math]::Round($p.WorkingSet64/1MB)) MB"
+          if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'Swordsor.lnk'))) { throw 'no Start Menu shortcut' }
+          (Get-ItemProperty 'HKCU:\Software\Classes\swordsor\shell\open\command').'(default)'
+          # a swordsor:// link handed to a second copy must reach the running one
+          Remove-Item "$env:APPDATA\Swordsor\pong.txt" -ErrorAction SilentlyContinue
+          Start-Process 'swordsor://ping'
+          Start-Sleep 4
+          if (-not (Test-Path "$env:APPDATA\Swordsor\pong.txt")) { throw 'swordsor://ping never reached the running app' }
+          Get-Content "$env:APPDATA\Swordsor\pong.txt"
+          if ((Get-Process Swordsor).Count -ne 1) { throw 'a second copy stayed running' }
+          Get-Content "$env:LOCALAPPDATA\Swordsor\Swordsor.log" -Tail 20
+          Stop-Process -Name Swordsor -Force
+          $srv | Stop-Process
+
+      - name: Reinstall over it with PowerShell 7, firewall rule included
+        shell: pwsh
+        run: |
+          $srv = Start-Process python -ArgumentList '-m','http.server','8765','--directory','out' -PassThru -WindowStyle Hidden
+          Start-Sleep 2
+          $env:SWORDSOR_EXE_URL = 'http://127.0.0.1:8765/Swordsor-Windows.exe'
+          $env:SWORDSOR_NO_LAUNCH = '1'
+          irm http://127.0.0.1:8765/install.ps1 | iex
+          Get-NetFirewallRule -DisplayName Swordsor | Format-List DisplayName,Enabled,Direction,Action
+          $srv | Stop-Process
+
+      - name: Drive the installed app with real input (practice duel, capture, Esc, click shielding)
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Swordsor\Swordsor.exe'
+          $p = Start-Process $exe -ArgumentList '--selftest-win', "$PWD\out\selftest" -PassThru -Wait
+          Get-Content out/selftest/report.txt
+          Copy-Item "$env:LOCALAPPDATA\Swordsor\Swordsor.log" out/selftest/ -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swordsor-windows
+          path: out/
