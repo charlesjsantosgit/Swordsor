@@ -21,15 +21,15 @@ final class Audio: SoundSink {
 
     init(start: Bool) {
         format = AVAudioFormat(standardFormatWithSampleRate: sr, channels: 1)!
-        guard start else { return }
+        guard start else { loadAll(); return }
         for _ in 0..<14 {
             let p = AVAudioPlayerNode()
             engine.attach(p)
             engine.connect(p, to: engine.mainMixerNode, format: format)
             players.append(p)
         }
-        for s in Sfx.allCases { buffers[s] = (0..<3).map { v in render(s, variant: v) } }
-        let humBuf = renderHum()
+        loadAll()
+        let humBuf: AVAudioPCMBuffer = humBuffer
         for _ in 0..<2 {
             let p = AVAudioPlayerNode(), vs = AVAudioUnitVarispeed()
             engine.attach(p); engine.attach(vs)
@@ -49,6 +49,43 @@ final class Audio: SoundSink {
     }
 
     var running: Bool { engine.isRunning }
+
+    // MARK: - recorded clips (Sounds/<sfx>[-n].wav, made by tools/prep_sounds.py); synth fills any gaps
+
+    static let aliases: [Sfx: Sfx] = [.saberHit: .saberClash]
+    var fromFile: Set<Sfx> = []
+    var humBuffer: AVAudioPCMBuffer!
+
+    static var soundsDir: URL? {
+        if let e = ProcessInfo.processInfo.environment["SWORDSOR_SOUNDS"] { return URL(fileURLWithPath: e) }
+        if let r = Bundle.main.resourceURL?.appendingPathComponent("Sounds"), FileManager.default.fileExists(atPath: r.path) { return r }
+        return nil
+    }
+
+    func loadAll() {
+        var files: [String: [URL]] = [:]
+        if let dir = Audio.soundsDir, let list = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+            for u in list where u.pathExtension == "wav" {
+                let base = u.deletingPathExtension().lastPathComponent
+                let key = base.split(separator: "-").first.map(String.init) ?? base
+                files[key, default: []].append(u)
+            }
+        }
+        for s in Sfx.allCases {
+            let src = Audio.aliases[s] ?? s
+            let loaded = (files[src.rawValue] ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }.compactMap(loadClip)
+            if !loaded.isEmpty { buffers[s] = loaded; fromFile.insert(s) }
+            else { buffers[s] = (0..<3).map { v in render(s, variant: v) } }
+        }
+        humBuffer = files["saberHum"]?.first.flatMap(loadClip) ?? renderHum()
+    }
+
+    func loadClip(_ u: URL) -> AVAudioPCMBuffer? {
+        guard let f = try? AVAudioFile(forReading: u), f.processingFormat.sampleRate == sr, f.processingFormat.channelCount == 1,
+              let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(f.length)),
+              (try? f.read(into: b)) != nil else { NSLog("Swordsor: couldn't load \(u.lastPathComponent)"); return nil }
+        return b
+    }
 
     func play(_ s: Sfx, volume: Float, pan: Float) {
         guard enabled, engine.isRunning, let set = buffers[s], !set.isEmpty else { return }
@@ -95,8 +132,8 @@ final class Audio: SoundSink {
     static func exportWavs(to dir: String) {
         let a = Audio(start: false)
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        var bufs = Sfx.allCases.map { ($0.rawValue, a.render($0, variant: 0)) }
-        bufs.append(("saberHum", a.renderHum()))
+        var bufs = Sfx.allCases.map { ($0.rawValue + (a.fromFile.contains($0) ? "" : "~synth"), a.buffers[$0]![0]) }
+        bufs.append(("saberHum", a.humBuffer))
         for (name, b) in bufs {
             let url = URL(fileURLWithPath: dir).appendingPathComponent(name + ".wav")
             guard let f = try? AVAudioFile(forWriting: url, settings: a.format.settings) else { continue }
@@ -128,6 +165,7 @@ final class Audio: SoundSink {
         case .clang, .parry: dur = 0.9
         case .alarm: dur = 0.9
         case .boing: dur = 0.55
+        case .comboFull: dur = 1.2
         case .swordClash: dur = 1.1
         case .swordHit, .saberHit, .saberIgnite: dur = 0.75
         case .saberClash: dur = 0.8
@@ -348,6 +386,14 @@ final class Audio: SoundSink {
                 let bump = sin(min(1, t / 0.28) * Double.pi)
                 lp += (noise() - lp) * 0.06
                 x = lp * bump * (0.6 + 0.4 * sin(twoPi * 22 * t)) * 2.4
+            case .combo1, .combo2, .combo3, .combo4, .combo5, .combo6:
+                let k = Double(Sfx.allCases.firstIndex(of: s)! - Sfx.allCases.firstIndex(of: .combo1)!)
+                let f = 523.3 * pow(2, k / 12) * 2
+                x = (sin(twoPi * f * t) + 0.3 * sin(twoPi * f * 2 * t)) * exp(-t * 12) * 0.4
+            case .comboFull:
+                for (st, f) in [(0.0, 523.3), (0.1, 659.3), (0.2, 784.0), (0.3, 1046.5)] where t >= st {
+                    x += sin(twoPi * f * (t - st)) * exp(-(t - st) * 4) * 0.2
+                }
             case .honk:
                 let f = 330 * detune
                 phase += twoPi * f / sr

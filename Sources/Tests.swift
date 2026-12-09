@@ -236,6 +236,38 @@ enum Harness {
             check(banner, "PRACTICE OVER banner shows")
         }
 
+        print("— combos")
+        do {
+            let p = FakePlatform(screens: [CGRect(x: 0, y: 0, width: 1512, height: 982)], mouse: CGPoint(x: 700, y: 500))
+            let G = Game(platform: p, id: "me", name: "Charles", color: 0, friendOnMyRight: true)
+            let snd = SoundLog(); G.sound = snd
+            var order: [Sfx] = []
+            snd.onPlay = { if $0.rawValue.hasPrefix("combo") { order.append($0) } }
+            func landHit(blocked: Bool = false) { p.now += 0.6; G.handleFx(FxEvent(kind: .hit, x: 900, y: 500, dmg: 8, blocked: blocked, weapon: 0, owner: "me"), fromMe: false) }
+            func takeHit() { p.now += 0.6; G.handleFx(FxEvent(kind: .hit, x: 700, y: 500, dmg: 8, weapon: 0, owner: "me"), fromMe: true) }
+            for _ in 0..<6 { landHit() }
+            check(order == [.combo1, .combo2, .combo3, .combo4, .combo5, .combo6], "hits 1-6 climb the combo sound (\(order.map { $0.rawValue }))")
+            check(G.fullComboReady, "7th hit is primed for double damage")
+            landHit()
+            check(order.last == .comboFull && G.myCombo == 0 && G.fullCombos == 1, "7th hit is a FULL COMBO, then it starts over")
+            check(G.fx.banners.contains { $0.text == "FULL COMBO!" }, "FULL COMBO banner")
+            order = []
+            landHit(); landHit(); takeHit(); landHit()
+            check(order == [.combo1, .combo2, .combo1, .combo1], "getting hit breaks your combo (\(order.map { $0.rawValue }))")
+            order = []
+            landHit(); landHit(blocked: true); landHit()
+            check(order == [.combo2, .combo1], "a blocked hit breaks it too (\(order.map { $0.rawValue }))")
+            order = []
+            landHit(); p.now += Game.comboWindow + 0.1; landHit()
+            check(order == [.combo2, .combo1], "waiting too long breaks it (\(order.map { $0.rawValue }))")
+            let a = Audio(start: false)
+            let combos: [Sfx] = [.combo1, .combo2, .combo3, .combo4, .combo5, .combo6, .comboFull]
+            if Audio.soundsDir != nil {
+                check(combos.allSatisfy { a.fromFile.contains($0) }, "combo clips load from Sounds/")
+                check([Sfx.squeak, .saberClash, .saberHit, .saberSwing, .swordClash, .swordSwing].allSatisfy { a.fromFile.contains($0) }, "recorded weapon clips load (\(a.fromFile.count) from files)")
+            } else { print("     (no Sounds folder next to this binary — set SWORDSOR_SOUNDS to check the clips)") }
+        }
+
         print("— online codes")
         do {
             let code = OnlineLink.encode(ip: "203.0.113.7", port: 49753, lan: "192.168.1.20")
@@ -356,6 +388,14 @@ enum Harness {
             if gotHit && gotDeath && gotClash && gotInvade { break }
         }
         print("stats: \(G.stats) kills \(G.myKills)-\(G.enemyKills)")
+        // combo: five quick hits, then the 7th
+        G.fx.banners.removeAll(); G.fx.texts.removeAll(); G.myCombo = 0
+        for i in 0..<5 { p.now += 0.35; G.handleFx(FxEvent(kind: .hit, x: 980 + Double(i) * 30, y: 430 + Double(i) * 12, dmg: 9, weapon: 4, owner: "me"), fromMe: false); for _ in 0..<12 { p.now += 1.0 / 120; G.fx.update(dt: 1.0 / 120, now: p.now) } }
+        render("7-combo-5")
+        p.now += 0.35; G.handleFx(FxEvent(kind: .hit, x: 1100, y: 480, dmg: 9, weapon: 4, owner: "me"), fromMe: false)
+        p.now += 0.35; G.handleFx(FxEvent(kind: .hit, x: 1120, y: 470, dmg: 18, crit: true, weapon: 4, owner: "me"), fromMe: false)
+        for _ in 0..<30 { p.now += 1.0 / 120; G.fx.update(dt: 1.0 / 120, now: p.now) }
+        render("8-full-combo")
 
         // weapon lineup
         G.bot = nil; G.remote.state = nil; G.fx.banners.removeAll(); G.fx.particles.removeAll(); G.fx.texts.removeAll()
@@ -579,8 +619,9 @@ extension Harness {
 
 final class SoundLog: SoundSink {
     var played: Set<Sfx> = []
+    var onPlay: ((Sfx) -> Void)?
     var hums: [Int: Float] = [:]
-    func play(_ s: Sfx, volume: Float, pan: Float) { played.insert(s) }
+    func play(_ s: Sfx, volume: Float, pan: Float) { played.insert(s); onPlay?(s) }
     func say(_ text: String, voice: String, rate: Float) {}
     func hum(_ slot: Int, level: Float, pitch: Float) { hums[slot] = max(hums[slot] ?? 0, level) }
 }

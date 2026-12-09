@@ -27,6 +27,7 @@ enum Sfx: String, CaseIterable {
     case saberSwing, saberHit, saberClash, saberIgnite, saberOff
     case squeak, squeakSmall
     case meatSlap, fishFlap
+    case combo1, combo2, combo3, combo4, combo5, combo6, comboFull
 }
 
 protocol SoundSink: AnyObject {
@@ -501,6 +502,7 @@ final class Game {
                 sfx(hitSound(wk), owner: e.owner, at: p, vol: vol)
             }
             if fromMe && !e.blocked && e.dmg >= 12 { speakOuch() }
+            countCombo(e, fromMe: fromMe, at: p, now: now)
             guard local else { break }
             let dir = CGPoint(x: rnd(-1, 1), y: 1).norm
             if e.blocked {
@@ -624,6 +626,55 @@ final class Game {
         case .noodle: return .squeak
         case .plasma: return .saberHit
         case .spatula: return .spatula
+        }
+    }
+
+    // MARK: combos — land hits in a row (each within comboWindow, none blocked, without getting hit).
+    // Hits 1-6 climb the combo jingle; hit 7 is a FULL COMBO (double damage) and the count starts over.
+
+    static let comboWindow: Double = 2.5
+    static let comboLength = 7
+    var myCombo = 0, myComboAt = 0.0
+    var theirCombo = 0, theirComboAt = 0.0
+    var fullCombos = 0
+    /// The next hit I land finishes a full combo.
+    var fullComboReady: Bool { myCombo == Game.comboLength - 1 && platform.now - myComboAt < Game.comboWindow }
+
+    func countCombo(_ e: FxEvent, fromMe: Bool, at p: CGPoint, now: Double) {
+        if fromMe {   // I got hit (or blocked it)
+            if e.blocked { theirCombo = 0; return }
+            myCombo = 0
+            theirCombo = now - theirComboAt > Game.comboWindow ? 1 : theirCombo + 1
+            theirComboAt = now
+            comboStep(theirCombo, mine: false, e: e, at: p)
+            if theirCombo >= Game.comboLength { theirCombo = 0 }
+        } else {      // I landed it
+            if e.blocked { myCombo = 0; return }
+            theirCombo = 0
+            myCombo = now - myComboAt > Game.comboWindow ? 1 : myCombo + 1
+            myComboAt = now
+            comboStep(myCombo, mine: true, e: e, at: p)
+            if myCombo >= Game.comboLength { myCombo = 0; fullCombos += 1 }
+        }
+    }
+
+    func comboStep(_ n: Int, mine: Bool, e: FxEvent, at p: CGPoint) {
+        let full = n >= Game.comboLength
+        let steps: [Sfx] = [.combo1, .combo2, .combo3, .combo4, .combo5, .combo6]
+        let s: Sfx = full ? .comboFull : steps[min(n, 6) - 1]
+        sfx(s, owner: e.owner, at: p, vol: full ? 1 : (mine ? 0.85 : 0.6))
+        if full { logEvent(mine ? "FULL COMBO!" : "got full-comboed") }
+        guard e.owner == id else { return }   // visuals only on the screen it happened on
+        let who = mine ? RGB.palette(color) : RGB.palette(enemyColor)
+        fx.texts.removeAll { $0.text.hasSuffix("HIT COMBO") }   // one counter at a time
+        if full {
+            let c = screenCenter(containing: p, owner: id)
+            fx.banner("FULL COMBO!", mine ? "\(Game.comboLength) hits. Double damage." : "\(remote.state?.name ?? peerName) is cooking you", color: .orange, at: c, life: 2.2)
+            fx.confetti(at: p, count: 90)
+            fx.ring(at: p, r0: 20, r1: 260, color: .orange, life: 0.6, width: 10)
+            fx.shake = max(fx.shake, 22)
+        } else if n >= 2 {
+            fx.text("\(n) HIT COMBO", at: p + CGPoint(x: 0, y: 150), size: 20 + CGFloat(n) * 4, color: n >= 5 ? .orange : who, life: 1.2, up: 60)
         }
     }
 
@@ -830,7 +881,8 @@ final class Game {
         if now > hitCooldownUntil && !rs.invuln {
             if let h = Combat.testHit(me, victimHand: remote.hand, victimVel: remote.vel, now: now) {
                 hitCooldownUntil = now + 0.32
-                let ev = HitEvent(dmg: Double(h.dmg), crit: h.crit, stab: h.stab, x: h.point.x, y: h.point.y,
+                let finisher = fullComboReady   // 7th hit in a row hits twice as hard
+                let ev = HitEvent(dmg: Double(h.dmg) * (finisher ? 2 : 1), crit: h.crit || finisher, stab: h.stab, x: h.point.x, y: h.point.y,
                                   kx: h.knock.x, ky: h.knock.y, weapon: me.weapon.rawValue, owner: myOwner)
                 link?.send(Msg(hit: ev))
                 logEvent("HIT \(rs.name) for \(h.dmg)\(h.crit ? " CRIT" : "")\(h.stab ? " STAB" : "") rel=\(Int(h.rel))")

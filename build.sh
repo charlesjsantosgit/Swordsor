@@ -16,6 +16,7 @@ fi
 cp Info.plist $APP/Contents/Info.plist
 VERSION=$(cat VERSION)
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" -c "Set :CFBundleVersion $VERSION" $APP/Contents/Info.plist
+rm -rf $APP/Contents/Resources/Sounds && ditto --norsrc --noextattr Sounds $APP/Contents/Resources/Sounds
 [ -f $OUT/AppIcon.icns ] && cp $OUT/AppIcon.icns $APP/Contents/Resources/AppIcon.icns
 # Sign in a temp folder: iCloud keeps tagging folders under ~/Documents with Finder info, which codesign rejects.
 SIGN=$(mktemp -d)/Swordsor.app

@@ -8,7 +8,8 @@ your screen, and it flies onto **their** Mac for a sword fight.
 - Whip the mouse to swing (speed = damage) · **Click** to lunge · **hold right-click** to block (tap it just before a hit to **parry**) · **T/Space** to taunt out loud · **Esc** to flee (or to leave practice).
 - Six weapons, rotated each respawn: Longsword, Baguette, Trout, Pool Noodle, Plasma Blade, Spatula.
 - Die and your cursor becomes a spinning beachball while the kill pops up as a chat message on the right. First to 5 is Champion of the Desktop.
-- Every weapon sounds like itself: steel swishes and rings for the longsword, a humming light-saber for the plasma blade, squeaky-toy noodles, and a wet meaty slap for the trout.
+- **Combos:** land hits in a row (no more than 2.5 s apart, none blocked, without getting hit). Hits 1–6 climb the combo jingle; the 7th is a **FULL COMBO** that does double damage.
+- Every weapon sounds like itself: steel swishes and rings for the longsword, a humming light saber for the plasma blade, a rubber-duck squeak for the pool noodle, and a wet meaty slap for the trout.
 - No friend around? ⚔️ menu → **Practice vs Sir Pointsalot**.
 
 ## Play
@@ -83,3 +84,10 @@ Swordsor.app/Contents/MacOS/Swordsor --update-check|--update-dryrun|--update-now
 SWORDSOR_LAN_IP=127.0.0.1 build.nosync/Swordsor-arm64 --onlinetest server DIR & SWORDSOR_LAN_IP=127.0.0.1 build.nosync/Swordsor-arm64 --onlinetest client DIR   # online duel: real STUN + code swap + punching
 ```
 Networking is UDP on port 47474 (`_swordsor._udp`); the invite installer is HTTP on TCP 47475 and only runs after you click Invite. No accounts, no servers, no API keys.
+
+## Sounds
+
+Recorded clips live in `Sounds/` (light saber, sword swing/parry, rubber duck, the combo jingle);
+anything without a clip is synthesized in `Sources/Audio.swift`. To rebuild the clips from source files:
+`tools/prep_sounds.py <folder with the source mp3s> <combo audio>` (needs ffmpeg + numpy).
+`Swordsor --export-sounds <dir>` dumps every sound the app will actually play.
