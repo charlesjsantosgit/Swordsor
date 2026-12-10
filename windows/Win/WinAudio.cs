@@ -82,7 +82,17 @@ sealed class WinAudio : ISoundSink, IDisposable
         }
     }
 
-    public void Play(Sfx sfx, float volume, float pan) => Mix.Play(sfx, volume, pan);
+    double lastOpenTry;
+    public void Play(Sfx sfx, float volume, float pan)
+    {
+        // no speakers at launch (unplugged headphones, RDP)? try again now and then
+        if (!Running && wave == IntPtr.Zero && MainQueue.Now - lastOpenTry > 10)
+        {
+            lastOpenTry = MainQueue.Now;
+            try { Open(); if (Running) Log("audio: " + Status); } catch { }
+        }
+        Mix.Play(sfx, volume, pan);
+    }
     public void Hum(int slot, float level, float pitch) => Mix.Hum(slot, level, pitch);
 
     /// The Mac voices, re-created with the Windows voices and SSML pitch/rate.

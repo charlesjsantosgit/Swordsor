@@ -1,7 +1,7 @@
 # ⚔️ Swordsor
 
 Your cursor gets a weapon (and googly eyes). Sit next to a friend, shove your cursor off the edge of
-your screen, and it flies onto **their** Mac for a sword fight.
+your screen, and it flies onto **their** computer for a sword fight. Mac and Windows, in any mix.
 
 - While an enemy cursor is on your screen, **nobody can click anything**: your mouse is a sword until the
   intruder leaves or dies. The visitor never gets real clicks on your Mac. They can only fight.
@@ -12,8 +12,21 @@ your screen, and it flies onto **their** Mac for a sword fight.
 - Every weapon sounds like itself: steel swishes and rings for the longsword, a humming light saber for the plasma blade, a rubber-duck squeak for the pool noodle, and a wet meaty slap for the trout.
 - No friend around? ⚔️ menu → **Practice vs Sir Pointsalot**.
 
+## Install on Windows
+Open **PowerShell** (Start → type `PowerShell` → Enter), paste this and press Enter:
+```powershell
+irm https://github.com/charlesjsantosgit/Swordsor/releases/latest/download/install.ps1 | iex
+```
+It installs to `%LOCALAPPDATA%\Programs\Swordsor` (no admin needed), adds a Start Menu entry, makes `swordsor://`
+join links open it, and starts it. Swordsor lives in the **system tray** (the sword icon, bottom-right; maybe under
+the `^`). Right-click it for the same menu the Mac has: practice, join links, codes, sides, updates. Windows asks once to
+let it through the firewall so friends nearby can find you. Uninstall from Settings → Apps.
+
+On Windows the join link is copied to the clipboard instead of opening Messages: paste it into Discord, iMessage or
+WhatsApp. Got a link from someone? Click it, or tray menu → *Join a friend's link…*.
+
 ## Play
-1. Both Macs run `Swordsor.app` on the same network (Wi-Fi or Ethernet). Click **Allow** when macOS asks about the local network.
+1. Both computers run Swordsor on the same network (Wi-Fi or Ethernet). Click **Allow** when macOS asks about the local network.
 2. They find each other automatically over Bonjour, on the network or directly over peer-to-peer Wi-Fi (like AirDrop), so side-by-side Macs connect even on school/office Wi-Fi that blocks devices from seeing each other. Just keep Wi-Fi on. If they don't, use ⚔️ → *Connect to IP address…* with the IP shown in the other Mac's ⚔️ menu.
 3. ⚔️ → *My friend sits on my… Left/Right* (the other Mac flips itself to match).
 4. Push your cursor off that edge.
@@ -32,7 +45,7 @@ interrupts a fight. ⚔️ → *Check for Updates…* checks now. Updates come f
 `charlesjsantosgit/Swordsor`; publish one with `./release.sh 1.2.0 "what changed"`. Friends who don't have Swordsor
 yet can install the latest release with
 `curl -fsSL https://github.com/charlesjsantosgit/Swordsor/releases/latest/download/install.sh | sh`
-(the join-link message includes that line automatically once the release exists).
+(the join-link message includes that line and the Windows PowerShell line automatically once the release exists).
 
 ## Play someone on a different network
 ⚔️ → **🌍 Play Online (different Wi-Fi)…** shows **your code** (like `SC0721-Y2B70A-G08MAW`). Send it to your friend
@@ -73,7 +86,7 @@ Runs on Apple-silicon Macs with macOS 11+ and Intel Macs with macOS 13+.
 ```
 ./build.sh                 # universal .app -> build.nosync/Swordsor.app  (FAST=1 for arm64 only)
 ./package.sh               # build + Swordsor.dmg + Swordsor.zip for friends
-./release.sh 1.2.0 "notes"  # bump VERSION, package, tag, publish GitHub release (zip, dmg, install.sh)
+./release.sh 1.2.0 "notes"  # bump VERSION, package Mac + Windows, tag, publish GitHub release (zip, dmg, install.sh, Swordsor-Windows.exe, install.ps1)
 ./make-icon.sh             # renders the icon with the game's own drawing code
 build.nosync/Swordsor-arm64 --selftest        # physics, combat, two-Mac state machine, bot
 build.nosync/Swordsor-arm64 --snapshot dir    # headless PNG renders of a real bot fight
@@ -83,6 +96,18 @@ SWORDSOR_LAN_IP=127.0.0.1 build.nosync/Swordsor-arm64 --jointest server DIR & SW
 Swordsor.app/Contents/MacOS/Swordsor --update-check|--update-dryrun|--update-now [--feed URL]
 SWORDSOR_LAN_IP=127.0.0.1 build.nosync/Swordsor-arm64 --onlinetest server DIR & SWORDSOR_LAN_IP=127.0.0.1 build.nosync/Swordsor-arm64 --onlinetest client DIR   # online duel: real STUN + code swap + punching
 ```
+
+Windows (C#/.NET 8 in `windows/`, cross-compiled from the Mac with `~/.dotnet/dotnet`; `export DOTNET_ROOT=~/.dotnet`):
+```
+dotnet publish windows/Win/Swordsor.Win.csproj -c Release -o build.nosync/win/publish   # single-file Swordsor.exe
+build.nosync/win/bin/Swordsor.Cli/Release/net8.0/swordsor-cli --selftest      # same game core, runs on the Mac too
+swordsor-cli --snapshot DIR | --nettest server|client PORT | --jointest server|client DIR   # cross-plays with the Mac harness
+Swordsor.exe --selftest-win DIR     # on a real Windows desktop: hooks, capture, click shielding, Esc, watchdog
+```
+`.github/workflows/windows.yml` runs all of that on a real Windows machine on every push, plus both installers
+(PowerShell 5.1 and 7). Put `[crossplay]` in a commit message and the runner hosts a join link on ntfy topic
+`swordsor-ci-<sha12>` for a Mac to tap (`SWORDSOR_TEST_SECS=150 Swordsor --jointest client DIR`).
+
 Networking is UDP on port 47474 (`_swordsor._udp`); the invite installer is HTTP on TCP 47475 and only runs after you click Invite. No accounts, no servers, no API keys.
 
 ## Sounds
