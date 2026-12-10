@@ -113,3 +113,26 @@ jobs:
           $r = Select-String -Path xp/out.txt -Pattern 'RESULT' | Select-Object -Last 1
           if (-not (Select-String -Path xp/out.txt -Pattern 'peer visible')) { throw 'no Mac ever showed up' }
           if ($r -notmatch 'recv=[1-9]') { throw 'nothing received' }
+
+  # The exact line a friend pastes, against the live GitHub release (run by hand: gh workflow run windows.yml).
+  live-install:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - name: irm ... | iex from the latest release
+        env: { SWORDSOR_NO_FIREWALL: '1' }
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          irm https://github.com/charlesjsantosgit/Swordsor/releases/latest/download/install.ps1 | iex
+          Start-Sleep 6
+          $p = Get-Process Swordsor -ErrorAction Stop
+          $v = (Get-Item $p.Path).VersionInfo.ProductVersion
+          "running Swordsor $v from $($p.Path)"
+          Get-Content "$env:LOCALAPPDATA\Swordsor\Swordsor.log" -Tail 6
