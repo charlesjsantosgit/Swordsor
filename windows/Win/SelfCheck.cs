@@ -101,6 +101,8 @@ static class SelfCheck
         var u = Game.Union(p.Screens);
         Check(Math.Abs(p.Screens[0].MinX) < 0.01 && Math.Abs(p.Screens[0].MinY) < 0.01, $"primary screen sits at the origin in points ({p.Screens[0].MinX},{p.Screens[0].MinY} {p.Screens[0].W}x{p.Screens[0].H})");
         Check(p.HooksInstalled, "low-level mouse + keyboard hooks installed");
+        var ips = NetUtil.LocalIPs();
+        Check(ips.Count > 0, $"found a local IP to show friends ({ips.Count} address(es), even inside a VM)");
         Check(App.Overlays.Count == p.Monitors.Length, $"{App.Overlays.Count} overlay window(s)");
         var a = App.Audio;
         Check(a != null && a.Bank.FromFile.Count >= 17, $"sound bank: {a?.Bank.FromFile.Count} recorded clips");

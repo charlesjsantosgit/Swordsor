@@ -45,13 +45,14 @@ public static class NetUtil
             {
                 if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
                 var name = (ni.Name + " " + ni.Description).ToLowerInvariant();
-                if (name.Contains("virtual") || name.Contains("vmware") || name.Contains("hyper-v") || name.Contains("vethernet") || name.Contains("wsl")) continue;
+                // host-side virtual switches (WSL, Hyper-V vEthernet, VMware) rank last but still count: inside a VM they're the only NIC
+                var virt = name.Contains("virtual") || name.Contains("vmware") || name.Contains("hyper-v") || name.Contains("vethernet") || name.Contains("wsl");
                 foreach (var ua in ni.GetIPProperties().UnicastAddresses)
                 {
                     if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
                     var s = ua.Address.ToString();
                     if (s.StartsWith("169.254.") || s.StartsWith("127.")) continue;
-                    int rank = ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? 0 : ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? 1 : 2;
+                    int rank = virt ? 3 : ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? 0 : ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet ? 1 : 2;
                     list.Add((rank, s));
                 }
             }
