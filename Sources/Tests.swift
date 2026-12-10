@@ -296,7 +296,7 @@ enum Harness {
             let other = JoinLink.make(hostCode: code, hostName: "Eve")
             check(sealed.flatMap { other.open($0) } == nil, "a different link can't read it")
             check(!(sealed ?? "").contains("SC0721") && !l.topic.contains(l.room), "relay sees neither the code nor the room")
-            check(l.message(installLine: nil).contains(l.url), "iMessage text carries the link")
+            check(l.message(includeInstall: false).contains(l.url), "iMessage text carries the link")
         }
 
         print("— nearby + internet links together")
@@ -535,12 +535,15 @@ enum Harness {
         var phase = 0
         var t: CGFloat = 0
         var connectedAt: Double?
+        // SWORDSOR_TEST_SECS: wait that long for a far-away peer (Mac ↔ Windows CI across the internet), then fight ~15 s.
+        let custom = Double(ProcessInfo.processInfo.environment["SWORDSOR_TEST_SECS"] ?? "") ?? 0
+        let total = custom > 0 ? custom : (onlineDir == nil ? 12 : 16)
         Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { timer in
             p.now = CACurrentMediaTime()
             let el = p.now - start
             t += 1.0 / 120
+            if connectedAt == nil && G.peer != nil { connectedAt = el; print("[\(role)] peer visible after \(String(format: "%.2f", el))s (\(G.peerName))") }
             if !isServer {
-                if connectedAt == nil && G.peer != nil { connectedAt = el; print("[client] peer visible after \(String(format: "%.2f", el))s") }
                 if phase == 0, connectedAt != nil, el > (connectedAt ?? 0) + 0.5 {
                     p.mouse = CGPoint(x: 1511, y: 500); p.push = 80; phase = 1
                 } else if phase == 1 && G.mode == .away {
@@ -551,13 +554,13 @@ enum Harness {
                         let d = (goal - G.virtualHand) * 0.12 + CGPoint(x: sin(t * 13) * 9, y: cos(t * 26) * 13)
                         G.mouseDelta(dx: d.x, dy: -d.y)
                     }
-                    if el > (onlineDir == nil ? 9 : 13) { phase = 3 }
+                    if el > max(onlineDir == nil ? 9 : 13, (connectedAt ?? 0) + 10) { phase = 3 }
                 } else if phase == 3 {
                     G.mouseDelta(dx: -50, dy: 0)
                 }
             }
             G.tick()
-            if el > (onlineDir == nil ? 12 : 16) {
+            if el > total || (custom > 0 && connectedAt != nil && el > connectedAt! + 15) {
                 timer.invalidate()
                 print("[\(role)] RESULT mode=\(G.mode.rawValue) captured=\(p.captured) captures=\(p.captures) releases=\(p.releases.count) stats=\(G.stats) score=\(G.myKills)-\(G.enemyKills) \(counts())")
                 exit(0)

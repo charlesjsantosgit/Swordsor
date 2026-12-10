@@ -110,7 +110,7 @@ final class Renderer {
         }
         if g.mode == .away {
             let y = clamp(g.homeAnchor.y, s.minY + 60, s.maxY - 60)
-            let label = right ? "Your cursor is fighting on \(peer.name)'s Mac  ➜" : "⬅  Your cursor is fighting on \(peer.name)'s Mac"
+            let label = right ? "Your cursor is fighting on \(peer.name)'s screen  ➜" : "⬅  Your cursor is fighting on \(peer.name)'s screen"
             let lw = NSAttributedString(string: label, attributes: [.font: Fonts.rounded(16)]).size().width + 24
             let x = right ? edgeX - 24 - lw / 2 : edgeX + 24 + lw / 2
             drawPill(ctx, text: label,

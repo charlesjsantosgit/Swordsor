@@ -297,7 +297,7 @@ public sealed class Game
         SfxAt(Sfx.portal, Id, p, 0.6f);
         var kind = Platform.Now - LastKnockAt < 0.6 ? FxKind.kicked : FxKind.crossed;
         Link?.Send(new Msg { fx = new FxEvent { kind = kind, x = q.X, y = q.Y, owner = Peer?.Id ?? "", text = Name } });
-        LogEvent($"crossed to {PeerName}'s computer at {(int)q.X},{(int)q.Y}");
+        LogEvent($"crossed to {PeerName}'s screen at {(int)q.X},{(int)q.Y}");
     }
 
     public void ComeHome(string reason)

@@ -51,9 +51,12 @@ struct JoinLink: Equatable {
     }
 
     /// What gets pasted into iMessage.
-    func message(installLine: String?) -> String {
+    /// What gets pasted into a chat. Covers both a Mac friend and a Windows friend.
+    func message(includeInstall: Bool) -> String {
         var t = "⚔️ \(hostName) challenges you to a cursor sword fight. Tap to join:\n\(url)"
-        if let installLine { t += "\n\nNo Swordsor yet? Paste this into Terminal first, then tap the link:\n\(installLine)" }
+        if includeInstall {
+            t += "\n\nNo Swordsor yet? Install it first, then tap the link.\nMac (Terminal):\n\(Updater.installLine)\nWindows (PowerShell):\n\(Updater.windowsInstallLine)"
+        }
         return t
     }
 }

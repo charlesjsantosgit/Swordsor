@@ -9,6 +9,7 @@ final class Updater: NSObject {
     static let defaultFeed = "https://api.github.com/repos/\(repo)/releases/latest"
     /// One line that installs the latest release on any Mac with internet (curl downloads skip quarantine).
     static let installLine = "curl -fsSL https://github.com/\(repo)/releases/latest/download/install.sh | sh"
+    static let windowsInstallLine = "irm https://github.com/\(repo)/releases/latest/download/install.ps1 | iex"
     static let feedKey = "updateFeedURL"
     static let autoKey = "autoCheckForUpdates"
     static let lastCheckKey = "lastUpdateCheck"

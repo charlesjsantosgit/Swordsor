@@ -410,6 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let ip4 = localIPs().joined(separator: ", ")
         let me = NSMenuItem(title: "My IP: \(ip4.isEmpty ? "?" : ip4)", action: nil, keyEquivalent: ""); me.isEnabled = false; menu.addItem(me)
         let inv = NSMenuItem(title: "📦 Invite a Friend (installs it on their Mac)…", action: #selector(inviteFriend), keyEquivalent: ""); inv.target = self; menu.addItem(inv)
+        let win = NSMenuItem(title: "🪟 Friend on Windows? Copy the PowerShell install line", action: #selector(copyWindowsInstall), keyEquivalent: ""); win.target = self; menu.addItem(win)
         let help = NSMenuItem(title: "How to play…", action: #selector(showHelp), keyEquivalent: ""); help.target = self; menu.addItem(help)
         let upd = NSMenuItem(title: "Check for Updates… (you have \(Updater.currentVersion))", action: #selector(checkForUpdates), keyEquivalent: ""); upd.target = self; menu.addItem(upd)
         let dg = NSMenuItem(title: "Copy Diagnostics", action: #selector(copyDiagnostics), keyEquivalent: ""); dg.target = self; menu.addItem(dg)
@@ -432,7 +433,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func connectIP() {
         let a = NSAlert()
-        a.messageText = "Connect to your friend's Mac"
+        a.messageText = "Connect to your friend's computer"
         a.informativeText = "Type the IP shown in THEIR ⚔️ menu (\"My IP\"). Only needed if automatic discovery doesn't find them."
         let tf = NSTextField(frame: CGRect(x: 0, y: 0, width: 220, height: 24)); tf.placeholderString = "192.168.1.42"
         a.accessoryView = tf
@@ -476,6 +477,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         s.start()
         invite = s
         return s
+    }
+
+    @objc func copyWindowsInstall() {
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(Updater.windowsInstallLine, forType: .string)
+        screenBanner("POWERSHELL LINE COPIED", "On their PC: Start → type PowerShell → paste → Enter")
     }
 
     @objc func inviteFriend() {
@@ -551,7 +557,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             1. Send your friend YOUR code (iMessage, Discord, carrier pigeon).
             2. Paste THEIR code below and press Connect. They do the same with yours.
 
-            Press Connect within a couple of minutes of each other. Their Mac goes “next to” yours on the side set in the ⚔️ menu.
+            Press Connect within a couple of minutes of each other. Their screen goes “next to” yours on the side set in the ⚔️ menu.
             """
             if let w = o.natWarning { info += "\n\n⚠️ " + w }
             a.informativeText = info
@@ -608,8 +614,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         "You're both on the same network, and it blocks devices from reaching each other (normal at school, work and cafés).\n\nSwordsor 1.2 and newer connect side-by-side Macs directly over peer-to-peer Wi-Fi instead (like AirDrop):\n• Both Macs: Wi-Fi ON (you don't have to join anything)\n• Both Macs: Swordsor 1.2 or newer (⚔️ → Check for Updates)\n• Sit close together. They find each other within a few seconds; no link needed.")
                     return
                 }
-                self.simpleAlert("Couldn't reach your friend's Mac",
-                    "Nothing came back after 2½ minutes.\n\n" + (fromLink ? "• Links only work while Swordsor stays open on their Mac. Ask for a fresh one.\n" : "• Did they paste YOUR code and press Connect?\n") +
+                self.simpleAlert("Couldn't reach your friend's computer",
+                    "Nothing came back after 2½ minutes.\n\n" + (fromLink ? "• Links only work while Swordsor stays open on their computer. Ask for a fresh one.\n" : "• Did they paste YOUR code and press Connect?\n") +
                     "• Is Swordsor allowed through the firewall on both Macs (System Settings → Network → Firewall)?\n• Some networks (school, office, some phone carriers) block this. A phone hotspot on one side usually fixes it.")
             }
         }
@@ -636,7 +642,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func composeMessage(_ l: JoinLink) {
         installLineIsLive { [weak self] live in
             guard let self else { return }
-            let text = l.message(installLine: live ? Updater.installLine : nil)
+            let text = l.message(includeInstall: live)
             NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
             self.screenBanner("CHALLENGE LINK READY", "Send it in Messages. It works as long as Swordsor stays open.")
             NSApp.activate(ignoringOtherApps: true)
@@ -650,7 +656,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Only advertise the internet installer once the GitHub release actually exists.
     func installLineIsLive(_ done: @escaping (Bool) -> Void) {
-        var r = URLRequest(url: URL(string: "https://github.com/\(Updater.repo)/releases/latest/download/install.sh")!)
+        var r = URLRequest(url: URL(string: "https://github.com/\(Updater.repo)/releases/latest/download/install.ps1")!)
         r.httpMethod = "HEAD"; r.timeoutInterval = 4
         URLSession.shared.dataTask(with: r) { _, resp, _ in
             let ok = ((resp as? HTTPURLResponse)?.statusCode ?? 0) == 200
@@ -721,7 +727,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         1. Both of you run Swordsor on the same Wi-Fi. It finds them automatically (or use “Connect to IP”). Friend doesn't have it? ⚔️ → Invite a Friend.
         2. In the ⚔️ menu, tell it which side your friend sits on.
-        3. Shove your cursor off that edge of your screen. It flies onto THEIR Mac.
+        3. Shove your cursor off that edge of your screen. It flies onto THEIR computer (Mac or Windows PC).
 
         When an enemy cursor is on your screen, nobody can click anything — your mouse becomes a sword until the intruder leaves or dies. The invader can never click your stuff. Only fight.
 

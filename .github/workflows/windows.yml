@@ -84,3 +84,32 @@ jobs:
         with:
           name: swordsor-windows
           path: out/
+
+  # Real Mac ↔ Windows match across the internet. Runs when the commit message contains [crossplay]:
+  # this Windows runner hosts a join link and posts it to ntfy topic swordsor-ci-<sha12>; a Mac taps it.
+  crossplay:
+    if: contains(github.event.head_commit.message, '[crossplay]')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '8.0.x' }
+      - name: Host a join link and fight whoever taps it
+        shell: pwsh
+        run: |
+          dotnet build windows/Cli/Swordsor.Cli.csproj -c Release
+          $cli = (Get-ChildItem build.nosync/win/bin/Swordsor.Cli/Release -Recurse -Filter swordsor-cli.exe | Select-Object -First 1).FullName
+          New-Item -ItemType Directory -Force xp | Out-Null
+          $env:SWORDSOR_TEST_SECS = '420'
+          $p = Start-Process $cli -ArgumentList '--jointest','server',"$PWD\xp" -PassThru -NoNewWindow -RedirectStandardOutput xp/out.txt
+          for ($i = 0; $i -lt 60 -and -not (Test-Path xp/link); $i++) { Start-Sleep 1 }
+          $link = Get-Content xp/link -Raw
+          $topic = "swordsor-ci-$($env:GITHUB_SHA.Substring(0,12))"
+          Invoke-RestMethod -Method Post -Uri "https://ntfy.sh/$topic" -Body $link -Headers @{ Cache = 'yes' } | Out-Null
+          "posted link to $topic"
+          $p.WaitForExit()
+          Get-Content xp/out.txt
+          $r = Select-String -Path xp/out.txt -Pattern 'RESULT' | Select-Object -Last 1
+          if (-not (Select-String -Path xp/out.txt -Pattern 'peer visible')) { throw 'no Mac ever showed up' }
+          if ($r -notmatch 'recv=[1-9]') { throw 'nothing received' }

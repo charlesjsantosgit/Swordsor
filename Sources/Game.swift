@@ -342,7 +342,7 @@ final class Game {
         } else {
             link?.send(Msg(fx: FxEvent(kind: .crossed, x: q.x, y: q.y, owner: peer?.id ?? "", text: name)))
         }
-        logEvent("crossed to \(peerName)'s Mac at \(Int(q.x)),\(Int(q.y))")
+        logEvent("crossed to \(peerName)'s screen at \(Int(q.x)),\(Int(q.y))")
     }
 
     func comeHome(reason: String) {

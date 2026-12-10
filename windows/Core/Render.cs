@@ -186,7 +186,7 @@ public sealed class Renderer
         if (g.Mode == Mode.away)
         {
             var y = M.Clamp(g.HomeAnchor.Y, s.MinY + 60, s.MaxY - 60);
-            var text = right ? $"Your cursor is fighting on {peer.Name}'s computer  ➜" : $"⬅  Your cursor is fighting on {peer.Name}'s computer";
+            var text = right ? $"Your cursor is fighting on {peer.Name}'s screen  ➜" : $"⬅  Your cursor is fighting on {peer.Name}'s screen";
             var lw = Fonts.Measure(text, Fonts.Rounded(16)) + 24;
             var x = right ? edgeX - 24 - lw / 2 : edgeX + 24 + lw / 2;
             DrawPill(c, text, new V2(x, y + 16), Fonts.Rounded(16), SKColors.White, C(RGB.PaletteColor(g.Color), 0.85));

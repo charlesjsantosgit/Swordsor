@@ -494,16 +494,18 @@ static class Tests
         }
 
         var start = MainQueue.Now; int phase = 0; double t = 0; double? connectedAt = null;
-        var total = onlineDir == null ? 12 : 16;
+        // SWORDSOR_TEST_SECS: wait that long for a far-away peer (CI ↔ Mac across the internet), then fight ~15 s.
+        var custom = double.TryParse(Environment.GetEnvironmentVariable("SWORDSOR_TEST_SECS"), out var cs) ? cs : 0;
+        double total = custom > 0 ? custom : onlineDir == null ? 12 : 16;
         while (true)
         {
             MainQueue.Drain();
             p.Now = MainQueue.Now;
             var el = p.Now - start;
             t += 1.0 / 120;
+            if (connectedAt == null && G.Peer != null) { connectedAt = el; Console.WriteLine($"[{role}] peer visible after {el:0.00}s ({G.PeerName})"); }
             if (!isServer)
             {
-                if (connectedAt == null && G.Peer != null) { connectedAt = el; Console.WriteLine($"[client] peer visible after {el:0.00}s"); }
                 if (phase == 0 && connectedAt != null && el > connectedAt + 0.5) { p.Mouse = new V2(1511, 500); p.Push = 80; phase = 1; }
                 else if (phase == 1 && G.Mode == Mode.away) phase = 2;
                 else if (phase == 2)
@@ -514,12 +516,12 @@ static class Tests
                         var d = (new V2(rs.hx - 95, rs.hy - 10) - G.VirtualHand) * 0.12 + new V2(Math.Sin(t * 13) * 9, Math.Cos(t * 26) * 13);
                         G.MouseDelta(d.X, -d.Y);
                     }
-                    if (el > (onlineDir == null ? 9 : 13)) phase = 3;
+                    if (el > Math.Max(onlineDir == null ? 9 : 13, (connectedAt ?? 0) + 10)) phase = 3;
                 }
                 else if (phase == 3) G.MouseDelta(-50, 0);
             }
             G.Tick();
-            if (el > total)
+            if (el > total || (custom > 0 && connectedAt != null && el > connectedAt + 15))
             {
                 Console.WriteLine($"[{role}] RESULT mode={G.Mode} captured={p.Captured} captures={p.Captures} releases={p.Releases.Count} stats={G.Stats} score={G.MyKills}-{G.EnemyKills} {counts()}");
                 return 0;
